@@ -55,9 +55,9 @@ const CAMERA_PRESETS: Record<TerrariumEngineCameraPreset, CameraPresetDef> = {
   overview: { position: [2.28, 1.68, 2.74], target: [0, 0.72, 0] },
   branch: { position: [-0.24, 1.14, 1.46], target: [-0.12, 0.84, 0.14] },
   top: { position: [0.05, 3.08, 0.7], target: [0, 0.65, 0] },
-  femelle: { position: [-0.88, 1.24, 1.12], target: [-0.46, 0.85, 0.26] },
-  male: { position: [0.96, 1.56, 0.98], target: [0.54, 1.22, 0.08] },
-  jeune: { position: [0.62, 0.92, 1.12], target: [0.28, 0.64, 0.36] },
+  femelle: { position: [-0.95, 1.32, 0.78], target: [-0.55, 0.94, -0.02] },
+  male: { position: [1.02, 1.62, 0.68], target: [0.64, 1.32, -0.15] },
+  jeune: { position: [0.56, 0.98, 0.88], target: [0.20, 0.70, 0.15] },
   oeuf: { position: [-0.08, 0.56, 1.08], target: [-0.32, 0.11, 0.36] },
 };
 
@@ -1487,14 +1487,13 @@ export class TerrariumEngine {
       });
     });
 
-    // Perchoirs foliaires dédiés sur pétioles (les phasmes reposent sur le plat de la feuille, loin des tiges)
+    // Perchoirs foliaires dédiés sur pétioles : chaque monture est enfant directe du mesh feuille (zéro lévitation)
     const createSupportPerch = (
       id: 'femelle' | 'male' | 'jeune',
       stemPoint: THREE.Vector3,
       petioleVec: THREE.Vector3,
       leafScale: number,
       perchRot: [number, number, number],
-      mountLocalPos: [number, number, number],
     ) => {
       const tipPos = stemPoint.clone().add(petioleVec);
       const petioleLen = petioleVec.length();
@@ -1521,9 +1520,12 @@ export class TerrariumEngine {
       supportLeaf.receiveShadow = true;
       perchGroup.add(supportLeaf);
 
+      // Enfant direct du mesh feuille : centré sur le limbe (y=0.21, archZ=-0.0185) et redressé sur la normale (+Z -> +Y)
       const mount = new THREE.Group();
-      mount.position.set(mountLocalPos[0], mountLocalPos[1], mountLocalPos[2]);
-      perchGroup.add(mount);
+      mount.position.set(0, 0.21, -0.0185);
+      mount.rotation.set(Math.PI / 2, 0, 0);
+      mount.scale.setScalar(1 / leafScale);
+      supportLeaf.add(mount);
 
       brambleGroup.add(perchGroup);
       this.perchMounts.set(id, mount);
@@ -1535,7 +1537,6 @@ export class TerrariumEngine {
       new THREE.Vector3(-0.1, 0.04, 0.12),
       1.42,
       [0.24, 0.35, -0.18],
-      [0, -0.022, 0.27],
     );
 
     createSupportPerch(
@@ -1544,7 +1545,6 @@ export class TerrariumEngine {
       new THREE.Vector3(0.12, 0.05, 0.11),
       1.18,
       [0.2, -0.42, 0.16],
-      [0, -0.018, 0.22],
     );
 
     createSupportPerch(
@@ -1553,7 +1553,6 @@ export class TerrariumEngine {
       new THREE.Vector3(0.11, 0.02, 0.11),
       0.98,
       [0.22, 0.28, 0.12],
-      [0, -0.014, 0.18],
     );
 
     tagEntitySubtree(brambleGroup, 'ronce');
@@ -1802,7 +1801,7 @@ export class TerrariumEngine {
       this.normalizeGlbToLength(femelleRoot, 0.44, true);
       const femelleMats = this.upgradeGlbMaterials(femelleRoot, true);
       femelleGroup.add(femelleRoot);
-      femelleGroup.position.set(0, 0.002, 0);
+      femelleGroup.position.set(0, 0, 0);
       femelleGroup.rotation.set(0, 0.14, 0);
       const femelleRing = this.createRevealRing(0.24);
       femelleRing.position.y = 0.03;
@@ -1821,7 +1820,7 @@ export class TerrariumEngine {
       this.normalizeGlbToLength(maleRoot, 0.36, true);
       const maleMats = this.upgradeGlbMaterials(maleRoot, true);
       maleGroup.add(maleRoot);
-      maleGroup.position.set(0, 0.002, 0);
+      maleGroup.position.set(0, 0, 0);
       maleGroup.rotation.set(0, -0.18, 0);
       const maleRing = this.createRevealRing(0.2);
       maleRing.position.y = 0.025;
@@ -1840,7 +1839,7 @@ export class TerrariumEngine {
       this.normalizeGlbToLength(jeuneRoot, 0.24, true);
       const jeuneMats = this.upgradeGlbMaterials(jeuneRoot, true);
       jeuneGroup.add(jeuneRoot);
-      jeuneGroup.position.set(0, 0.002, 0);
+      jeuneGroup.position.set(0, 0, 0);
       jeuneGroup.rotation.set(0, 0.12, 0);
       const jeuneRing = this.createRevealRing(0.15);
       jeuneRing.position.y = 0.02;
@@ -2167,7 +2166,7 @@ export class TerrariumEngine {
       const male = this.insectGroups.get('male');
       if (male) {
         const leafStep = Math.sin(t * 0.25 * warmthFactor) * 0.024;
-        male.position.set(0, 0.002, leafStep);
+        male.position.set(0, 0, leafStep);
         const sway = Math.sin(t * 1.65 + 1.2) * 0.062;
         const breath = 1 + Math.sin(t * 2.4 + 0.7) * 0.014;
         male.rotation.set(0, -0.18 + sway * 0.4, sway);
@@ -2178,7 +2177,7 @@ export class TerrariumEngine {
       const jeune = this.insectGroups.get('jeune');
       if (jeune) {
         const leafStep = Math.sin(t * 0.3 * warmthFactor + 0.8) * 0.018;
-        jeune.position.set(0, 0.002, leafStep);
+        jeune.position.set(0, 0, leafStep);
         const sway = Math.sin(t * 1.9 + 2.1) * 0.055;
         const baseScale =
           this.lifecyclePhase === 'eclosion'
