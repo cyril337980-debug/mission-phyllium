@@ -132,32 +132,51 @@ async function uploadOneWithRetry(item) {
   process.exit(1);
 }
 
-let cursor = 0;
-const workers = Array.from({ length: Math.min(UPLOAD_CONCURRENCY, manifestFiles.length) }, async () => {
-  while (cursor < manifestFiles.length) {
-    const currentIndex = cursor;
-    cursor += 1;
-    await uploadOneWithRetry(manifestFiles[currentIndex]);
-  }
-});
-await Promise.all(workers);
+const manifestBySha = new Map(manifestFiles.map((item) => [item.sha, item]));
 
-// 3. Crée le déploiement statique (target production pour éviter l'écran SSO des previews)
-const deployRes = await vercelApi('/v13/deployments', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    name: PROJECT_NAME,
-    project: PROJECT_NAME,
-    target: 'production',
-    files: manifestFiles.map(({ file, sha, size }) => ({ file, sha, size })),
-    projectSettings: {
-      framework: null,
-      buildCommand: null,
-      outputDirectory: null,
-    },
-  }),
-});
+async function createDeployment() {
+  return vercelApi('/v13/deployments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: PROJECT_NAME,
+      project: PROJECT_NAME,
+      target: 'production',
+      files: manifestFiles.map(({ file, sha, size }) => ({ file, sha, size })),
+      projectSettings: {
+        framework: null,
+        buildCommand: null,
+        outputDirectory: null,
+      },
+    }),
+  });
+}
+
+// 3. Tente de créer le déploiement d'abord : Vercel renvoie uniquement les `missing_files` à envoyer
+let deployRes = await createDeployment();
+if (!deployRes.ok && deployRes.json?.error?.code === 'missing_files') {
+  const missingShas = Array.isArray(deployRes.json.error.missing)
+    ? deployRes.json.error.missing
+    : [];
+  const toUpload = missingShas
+    .map((sha) => manifestBySha.get(sha))
+    .filter(Boolean);
+  console.log(
+    `Envoi incrémental Vercel : ${toUpload.length} nouveaux fichiers sur ${manifestFiles.length} (${manifestFiles.length - toUpload.length} déjà en cache).`,
+  );
+
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(UPLOAD_CONCURRENCY, toUpload.length) }, async () => {
+    while (cursor < toUpload.length) {
+      const currentIndex = cursor;
+      cursor += 1;
+      await uploadOneWithRetry(toUpload[currentIndex]);
+    }
+  });
+  await Promise.all(workers);
+
+  deployRes = await createDeployment();
+}
 
 if (!deployRes.ok) {
   console.error('Création déploiement Vercel échouée:', deployRes.status, deployRes.json);
