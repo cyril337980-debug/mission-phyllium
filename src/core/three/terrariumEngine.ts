@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export type TerrariumEngineEntityId =
@@ -32,6 +33,8 @@ export interface ProjectedTerrariumEntity {
   id: TerrariumEngineEntityId;
   x: number;
   y: number;
+  /** Position horizontale en pourcentage [0..100] pour déporter l'étiquette à gauche (> 55 %) ou à droite. */
+  xPct: number;
   visible: boolean;
 }
 
@@ -49,272 +52,460 @@ interface CameraPresetDef {
 }
 
 const CAMERA_PRESETS: Record<TerrariumEngineCameraPreset, CameraPresetDef> = {
-  overview: { position: [2.25, 1.72, 2.72], target: [0, 0.72, 0] },
-  branch: { position: [-0.28, 1.12, 1.42], target: [-0.14, 0.84, 0.08] },
-  top: { position: [0.05, 3.05, 0.72], target: [0, 0.65, 0] },
-  femelle: { position: [-0.72, 1.16, 1.06], target: [-0.34, 0.86, 0.14] },
-  male: { position: [0.88, 1.44, 0.94], target: [0.4, 1.14, -0.06] },
+  overview: { position: [2.28, 1.68, 2.74], target: [0, 0.72, 0] },
+  branch: { position: [-0.28, 1.12, 1.4], target: [-0.14, 0.84, 0.08] },
+  top: { position: [0.05, 3.08, 0.7], target: [0, 0.65, 0] },
+  femelle: { position: [-0.72, 1.14, 1.04], target: [-0.34, 0.86, 0.14] },
+  male: { position: [0.88, 1.52, 0.94], target: [0.42, 1.24, -0.06] },
   jeune: { position: [0.46, 0.84, 1.04], target: [0.12, 0.58, 0.22] },
-  oeuf: { position: [-0.12, 0.64, 1.12], target: [-0.32, 0.12, 0.36] },
+  oeuf: { position: [-0.1, 0.62, 1.12], target: [-0.32, 0.12, 0.36] },
 };
 
-function createGreenhouseEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+/** Dimensions intérieures / cadre du vivarium */
+const VIVARIUM_HALF_W = 1.12;
+const VIVARIUM_HALF_D = 0.79;
+const VIVARIUM_H = 1.76;
+
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth < 768;
+}
+
+function getOptimalPixelRatio(): number {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  return Math.min(dpr, isMobileViewport() ? 1.5 : 2);
+}
+
+function createRoomIBL(renderer: THREE.WebGLRenderer): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
-
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0xefeae0);
-
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(10, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0xeee9dc, side: THREE.BackSide }),
-  );
-  envScene.add(dome);
-
-  // Verrière zénithale douce (serre naturaliste)
-  const skylight = new THREE.Mesh(
-    new THREE.PlaneGeometry(9, 9),
-    new THREE.MeshBasicMaterial({ color: 0xfffdf5, side: THREE.DoubleSide }),
-  );
-  skylight.position.set(0, 5.5, 0);
-  skylight.rotation.x = Math.PI / 2;
-  envScene.add(skylight);
-
-  // Lumière du jour latérale tempérée
-  const daylightPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 5),
-    new THREE.MeshBasicMaterial({ color: 0xe7f4ea, side: THREE.DoubleSide }),
-  );
-  daylightPanel.position.set(5.2, 2.2, 2.6);
-  daylightPanel.lookAt(0, 0, 0);
-  envScene.add(daylightPanel);
-
-  // Rebond chaud parchemin
-  const warmPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 5),
-    new THREE.MeshBasicMaterial({ color: 0xf7ecd8, side: THREE.DoubleSide }),
-  );
-  warmPanel.position.set(-5.0, 1.6, -2.0);
-  warmPanel.lookAt(0, 0, 0);
-  envScene.add(warmPanel);
-
-  // Rebond végétal doux par le bas
-  const foliageBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 8),
-    new THREE.MeshBasicMaterial({ color: 0x9ab878, side: THREE.DoubleSide }),
-  );
-  foliageBounce.position.set(0, -4.0, 0);
-  foliageBounce.rotation.x = -Math.PI / 2;
-  envScene.add(foliageBounce);
-
-  const envTex = pmrem.fromScene(envScene, 0.04).texture;
-
-  envScene.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      obj.geometry.dispose();
-      if (Array.isArray(obj.material)) {
-        obj.material.forEach((m) => m.dispose());
-      } else {
-        obj.material.dispose();
-      }
-    }
-  });
+  const roomEnv = new RoomEnvironment();
+  const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+  roomEnv.dispose();
   pmrem.dispose();
-
   return envTex;
 }
 
-function createWoodTexture(): THREE.CanvasTexture {
+/** Génère une normalMap tangente RGB à partir d'un champ de hauteur 2D [0..255]. */
+function createNormalMapFromHeight(
+  heightData: Float32Array,
+  size: number,
+  strength: number,
+): THREE.DataTexture {
+  const rgba = new Uint8Array(size * size * 4);
+  const idx = (x: number, y: number) => ((y + size) % size) * size + ((x + size) % size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const hL = heightData[idx(x - 1, y)]!;
+      const hR = heightData[idx(x + 1, y)]!;
+      const hD = heightData[idx(x, y - 1)]!;
+      const hU = heightData[idx(x, y + 1)]!;
+      const dx = (hL - hR) * strength;
+      const dy = (hD - hU) * strength;
+      const dz = 1.0;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const out = (y * size + x) * 4;
+      rgba[out] = Math.round(((dx / len) * 0.5 + 0.5) * 255);
+      rgba[out + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
+      rgba[out + 2] = Math.round(((dz / len) * 0.5 + 0.5) * 255);
+      rgba[out + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(rgba, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Plateau en bois naturel chaleureux (grain de chêne + rugosité douce). */
+function createNaturalWoodTextures(): {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const ctx = cCanvas.getContext('2d');
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d');
+
+  if (ctx && rctx) {
+    ctx.fillStyle = '#9a7a56';
+    ctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = '#b4b4b4';
+    rctx.fillRect(0, 0, size, size);
+
+    for (let y = 0; y < size; y += 2) {
+      const grain = Math.sin(y * 0.085) * 11 + Math.cos(y * 0.23) * 5;
+      const s = Math.round(grain);
+      ctx.fillStyle = `rgb(${152 + s}, ${120 + Math.round(s * 0.8)}, ${85 + Math.round(s * 0.6)})`;
+      ctx.fillRect(0, y, size, 2);
+
+      const rv = Math.max(120, Math.min(230, 178 + Math.round(grain * 1.4)));
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(0, y, size, 2);
+    }
+
+    ctx.strokeStyle = 'rgba(72, 48, 28, 0.2)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 48; i++) {
+      const y = (i * 10.7) % size;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(size * 0.33, y + Math.sin(i) * 6, size * 0.66, y - Math.cos(i) * 6, size, y);
+      ctx.stroke();
+    }
+  }
+
+  const map = new THREE.CanvasTexture(cCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  return { map, roughnessMap };
+}
+
+/** Grille d'aération fine en maille métallique pour le dessus du vivarium. */
+function createTopMeshTexture(): THREE.CanvasTexture {
+  const size = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#7e6347';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 2) {
-      const wave = Math.sin(y * 0.11) * 10 + Math.cos(y * 0.27) * 5;
-      const shade = Math.round(wave);
-      ctx.fillStyle = `rgb(${120 + shade}, ${94 + Math.round(shade * 0.8)}, ${67 + Math.round(shade * 0.6)})`;
-      ctx.fillRect(0, y, 256, 2);
-    }
-    ctx.strokeStyle = 'rgba(58, 40, 24, 0.22)';
-    for (let i = 0; i < 36; i++) {
+    ctx.clearRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(42, 46, 44, 0.72)';
+    ctx.lineWidth = 2.2;
+    const step = 16;
+    for (let i = 0; i <= size; i += step) {
       ctx.beginPath();
-      const y = (i * 7.3) % 256;
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(85, y + Math.sin(i) * 4, 170, y - Math.cos(i) * 4, 256, y);
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
       ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    // Reflet métallique fin sur les croisements
+    ctx.fillStyle = 'rgba(180, 190, 186, 0.35)';
+    for (let y = 0; y <= size; y += step) {
+      for (let x = 0; x <= size; x += step) {
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      }
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 6);
   return tex;
 }
 
-function createSubstrateTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+/** Substrat forestier organique 512×512 : albedo + normalMap + roughnessMap. */
+function createOrganicSubstrateTextures(): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
   const size = 512;
-  const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
-  const cctx = colorCanvas.getContext('2d');
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const cctx = cCanvas.getContext('2d');
 
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext('2d');
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d');
 
-  if (cctx && bctx) {
-    cctx.fillStyle = '#4e3a28';
+  const heights = new Float32Array(size * size);
+
+  if (cctx && rctx) {
+    cctx.fillStyle = '#463322';
     cctx.fillRect(0, 0, size, size);
-    bctx.fillStyle = '#7a7a7a';
-    bctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = '#dedede'; // rugosité élevée (~0.87)
+    rctx.fillRect(0, 0, size, size);
 
-    // Fibres de coco déterministes (sans aléatoire instable)
-    let seed = 4219;
+    let seed = 8191;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    for (let i = 0; i < 2400; i++) {
+    // Grains d'humus, fibres de coco et radicelles
+    for (let i = 0; i < 4200; i++) {
       const x = rand() * size;
       const y = rand() * size;
-      const r = 1.5 + rand() * 5.5;
+      const rx = 1.2 + rand() * 5.2;
+      const ry = 0.9 + rand() * 3.2;
+      const rot = rand() * Math.PI;
       const tone = rand();
-      if (tone < 0.45) {
-        cctx.fillStyle = 'rgba(62, 43, 28, 0.72)';
-      } else if (tone < 0.78) {
-        cctx.fillStyle = 'rgba(99, 73, 49, 0.58)';
+      if (tone < 0.42) {
+        cctx.fillStyle = 'rgba(52, 35, 22, 0.78)';
+        rctx.fillStyle = 'rgba(195, 195, 195, 0.6)'; // humus légèrement humide
+      } else if (tone < 0.76) {
+        cctx.fillStyle = 'rgba(88, 63, 41, 0.62)';
+        rctx.fillStyle = 'rgba(235, 235, 235, 0.65)';
       } else {
-        cctx.fillStyle = 'rgba(128, 97, 68, 0.45)';
+        cctx.fillStyle = 'rgba(116, 86, 58, 0.48)';
+        rctx.fillStyle = 'rgba(245, 245, 245, 0.55)';
       }
       cctx.beginPath();
-      cctx.ellipse(x, y, r * 1.4, r * 0.65, rand() * Math.PI, 0, Math.PI * 2);
+      cctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
       cctx.fill();
 
-      const bVal = Math.round(90 + rand() * 130);
-      bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
-      bctx.beginPath();
-      bctx.arc(x, y, r * 0.9, 0, Math.PI * 2);
-      bctx.fill();
+      rctx.beginPath();
+      rctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+      rctx.fill();
+
+      const ix = Math.floor(x) % size;
+      const iy = Math.floor(y) % size;
+      heights[iy * size + ix] = Math.min(1, heights[iy * size + ix]! + 0.35 + rand() * 0.55);
     }
 
-    // Plaques de mousse naturelle verte
-    const mossCenters = [
-      [110, 140, 82],
-      [380, 120, 72],
-      [250, 340, 96],
-      [410, 390, 74],
-      [125, 395, 68],
+    // Plaques de mousse forestière veloutée
+    const mossPatches: [number, number, number][] = [
+      [115, 130, 88],
+      [388, 125, 76],
+      [256, 336, 102],
+      [414, 392, 78],
+      [126, 394, 72],
     ];
-    for (const [mx, my, mr] of mossCenters) {
-      const grad = cctx.createRadialGradient(mx!, my!, 6, mx!, my!, mr!);
-      grad.addColorStop(0, 'rgba(72, 110, 52, 0.88)');
-      grad.addColorStop(0.65, 'rgba(84, 118, 56, 0.62)');
-      grad.addColorStop(1, 'rgba(78, 58, 40, 0)');
+    for (const [mx, my, mr] of mossPatches) {
+      const grad = cctx.createRadialGradient(mx, my, 8, mx, my, mr);
+      grad.addColorStop(0, 'rgba(60, 96, 42, 0.92)');
+      grad.addColorStop(0.58, 'rgba(75, 112, 49, 0.68)');
+      grad.addColorStop(1, 'rgba(70, 51, 34, 0)');
       cctx.fillStyle = grad;
       cctx.beginPath();
-      cctx.arc(mx!, my!, mr!, 0, Math.PI * 2);
+      cctx.arc(mx, my, mr, 0, Math.PI * 2);
       cctx.fill();
+
+      const rGrad = rctx.createRadialGradient(mx, my, 8, mx, my, mr);
+      rGrad.addColorStop(0, 'rgba(248, 248, 248, 0.85)');
+      rGrad.addColorStop(1, 'rgba(220, 220, 220, 0)');
+      rctx.fillStyle = rGrad;
+      rctx.beginPath();
+      rctx.arc(mx, my, mr, 0, Math.PI * 2);
+      rctx.fill();
     }
+
+    // Petit lissage du champ de hauteur pour des normales naturelles
+    const smoothed = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let acc = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = (x + dx + size) % size;
+            const ny = (y + dy + size) % size;
+            acc += heights[ny * size + nx]!;
+          }
+        }
+        smoothed[y * size + x] = acc / 9;
+      }
+    }
+    heights.set(smoothed);
   }
 
-  const map = new THREE.CanvasTexture(colorCanvas);
+  const map = new THREE.CanvasTexture(cCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
 
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = THREE.RepeatWrapping;
-  bumpMap.wrapT = THREE.RepeatWrapping;
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
 
-  return { map, bumpMap };
+  const normalMap = createNormalMapFromHeight(heights, size, 2.4);
+
+  return { map, normalMap, roughnessMap };
 }
 
-function createBrambleLeafTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+/** Terre cuite poreuse procédurale pour le pot d'hydratation. */
+function createTerracottaTextures(): {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
   const size = 256;
-  const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
-  const ctx = colorCanvas.getContext('2d');
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const ctx = cCanvas.getContext('2d');
 
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext('2d');
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d');
 
-  if (ctx && bctx) {
+  if (ctx && rctx) {
     const grad = ctx.createLinearGradient(0, 0, 0, size);
-    grad.addColorStop(0, '#5a8c3c');
-    grad.addColorStop(0.55, '#46732d');
-    grad.addColorStop(1, '#375c24');
+    grad.addColorStop(0, '#ba714c');
+    grad.addColorStop(0.65, '#a85f3e');
+    grad.addColorStop(1, '#8c4c30'); // base légèrement plus humide
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = '#e0e0e0';
+    rctx.fillRect(0, 0, size, size);
+
+    let seed = 3137;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // Micro-pores minéraux et légères traces calcaires naturelles
+    for (let i = 0; i < 1600; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 0.8 + rand() * 2.2;
+      ctx.fillStyle =
+        rand() < 0.65 ? 'rgba(92, 46, 26, 0.24)' : 'rgba(218, 178, 146, 0.16)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rv = Math.round(195 + rand() * 55);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(cCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  return { map, roughnessMap };
+}
+
+/** Feuilles de ronce 512×512 : albedo nervuré + normalMap + roughnessMap. */
+function createBrambleLeafTextures(): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const ctx = cCanvas.getContext('2d');
+
+  const hCanvas = document.createElement('canvas');
+  hCanvas.width = size;
+  hCanvas.height = size;
+  const hctx = hCanvas.getContext('2d');
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d');
+
+  if (ctx && hctx && rctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#5a8f3b');
+    grad.addColorStop(0.5, '#44722b');
+    grad.addColorStop(1, '#345a21');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    hctx.fillStyle = '#808080';
+    hctx.fillRect(0, 0, size, size);
+
+    rctx.fillStyle = '#9e9e9e'; // limbe légèrement satiné naturel
+    rctx.fillRect(0, 0, size, size);
 
     // Nervure centrale
-    ctx.strokeStyle = 'rgba(138, 178, 92, 0.85)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(142, 184, 94, 0.88)';
+    ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(size * 0.5, size);
-    ctx.lineTo(size * 0.5, 10);
+    ctx.lineTo(size * 0.5, 16);
     ctx.stroke();
 
-    bctx.strokeStyle = '#d8d8d8';
-    bctx.lineWidth = 5;
-    bctx.beginPath();
-    bctx.moveTo(size * 0.5, size);
-    bctx.lineTo(size * 0.5, 10);
-    bctx.stroke();
+    hctx.strokeStyle = '#e8e8e8';
+    hctx.lineWidth = 9;
+    hctx.beginPath();
+    hctx.moveTo(size * 0.5, size);
+    hctx.lineTo(size * 0.5, 16);
+    hctx.stroke();
 
-    // Nervures latérales pennées
-    for (let i = 1; i <= 7; i++) {
-      const y = size * (0.9 - i * 0.11);
-      const spread = size * (0.42 - Math.abs(i - 3.5) * 0.05);
+    // Nervures secondaires pennées
+    for (let i = 1; i <= 8; i++) {
+      const y = size * (0.91 - i * 0.1);
+      const spread = size * (0.44 - Math.abs(i - 4) * 0.045);
       for (const side of [-1, 1]) {
-        ctx.strokeStyle = 'rgba(128, 168, 86, 0.58)';
-        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = 'rgba(130, 174, 86, 0.62)';
+        ctx.lineWidth = 3.6;
         ctx.beginPath();
         ctx.moveTo(size * 0.5, y);
         ctx.quadraticCurveTo(
           size * 0.5 + side * spread * 0.5,
-          y - 8,
+          y - 16,
           size * 0.5 + side * spread,
-          y - 24,
+          y - 44,
         );
         ctx.stroke();
 
-        bctx.strokeStyle = '#b4b4b4';
-        bctx.lineWidth = 2.4;
-        bctx.beginPath();
-        bctx.moveTo(size * 0.5, y);
-        bctx.quadraticCurveTo(
+        hctx.strokeStyle = '#c8c8c8';
+        hctx.lineWidth = 4.2;
+        hctx.beginPath();
+        hctx.moveTo(size * 0.5, y);
+        hctx.quadraticCurveTo(
           size * 0.5 + side * spread * 0.5,
-          y - 8,
+          y - 16,
           size * 0.5 + side * spread,
-          y - 24,
+          y - 44,
         );
-        bctx.stroke();
+        hctx.stroke();
+
+        rctx.strokeStyle = '#c6c6c6';
+        rctx.lineWidth = 4;
+        rctx.beginPath();
+        rctx.moveTo(size * 0.5, y);
+        rctx.quadraticCurveTo(
+          size * 0.5 + side * spread * 0.5,
+          y - 16,
+          size * 0.5 + side * spread,
+          y - 44,
+        );
+        rctx.stroke();
       }
     }
 
-    // Petites taches naturelles discrètes (imitation foliaire)
-    ctx.fillStyle = 'rgba(116, 90, 48, 0.25)';
+    // Petites taches naturelles subtiles
+    ctx.fillStyle = 'rgba(116, 88, 46, 0.22)';
     ctx.beginPath();
-    ctx.arc(size * 0.34, size * 0.42, 6, 0, Math.PI * 2);
-    ctx.arc(size * 0.68, size * 0.64, 4.5, 0, Math.PI * 2);
+    ctx.arc(size * 0.34, size * 0.42, 10, 0, Math.PI * 2);
+    ctx.arc(size * 0.68, size * 0.63, 7, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  const map = new THREE.CanvasTexture(colorCanvas);
+  const hPixels = hctx ? hctx.getImageData(0, 0, size, size).data : new Uint8ClampedArray(size * size * 4);
+  const heights = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    heights[i] = hPixels[i * 4]! / 255;
+  }
+
+  const map = new THREE.CanvasTexture(cCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  return { map, bumpMap };
+  const normalMap = createNormalMapFromHeight(heights, size, 2.2);
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+
+  return { map, normalMap, roughnessMap };
 }
 
 function createDropletTexture(): THREE.CanvasTexture {
@@ -325,9 +516,9 @@ function createDropletTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createRadialGradient(26, 22, 3, 32, 32, 28);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-    grad.addColorStop(0.45, 'rgba(205, 236, 245, 0.72)');
-    grad.addColorStop(1, 'rgba(180, 222, 235, 0)');
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.45, 'rgba(210, 238, 248, 0.62)');
+    grad.addColorStop(1, 'rgba(185, 224, 238, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
@@ -339,7 +530,6 @@ function createDropletTexture(): THREE.CanvasTexture {
 function createSerratedLeafGeometry(): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  // Bord droit dentelé (ronce Rubus)
   const rightPts: [number, number][] = [
     [0.05, 0.04],
     [0.11, 0.09],
@@ -355,7 +545,6 @@ function createSerratedLeafGeometry(): THREE.BufferGeometry {
   for (const [x, y] of rightPts) {
     shape.lineTo(x, y);
   }
-  // Bord gauche symétrique
   for (let i = rightPts.length - 2; i >= 0; i--) {
     const [x, y] = rightPts[i]!;
     shape.lineTo(-x, y);
@@ -373,14 +562,37 @@ function createSerratedLeafGeometry(): THREE.BufferGeometry {
     const v = THREE.MathUtils.clamp(y / 0.44, 0, 1);
     uvs[i * 2] = u;
     uvs[i * 2 + 1] = 1 - v;
-
-    // Courbure botanique naturelle (arceau longitudinal + légère gouttière transversale)
-    const archZ = -Math.pow(v, 1.7) * 0.065 + Math.abs(x) * 0.14;
+    const archZ = -Math.pow(v, 1.7) * 0.068 + Math.abs(x) * 0.14;
     pos.setZ(i, archZ);
   }
 
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
+  return geo;
+}
+
+/** Crée un montant chanfreiné en profilé d'aluminium anodisé noir. */
+function createChamferedBeamGeometry(width: number, depth: number, length: number): THREE.BufferGeometry {
+  const hw = width / 2;
+  const hd = depth / 2;
+  const c = Math.min(hw, hd) * 0.34;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + c, -hd);
+  shape.lineTo(hw - c, -hd);
+  shape.lineTo(hw, -hd + c);
+  shape.lineTo(hw, hd - c);
+  shape.lineTo(hw - c, hd);
+  shape.lineTo(-hw + c, hd);
+  shape.lineTo(-hw, hd - c);
+  shape.lineTo(-hw, -hd + c);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: length,
+    bevelEnabled: false,
+    steps: 1,
+  });
+  geo.translate(0, 0, -length / 2);
   return geo;
 }
 
@@ -393,7 +605,13 @@ function tagEntitySubtree(root: THREE.Object3D, entityId: TerrariumEngineEntityI
 
 function disposeObjectSubtree(root: THREE.Object3D): void {
   root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) && !(obj instanceof THREE.Points)) return;
+    if (
+      !(obj instanceof THREE.Mesh) &&
+      !(obj instanceof THREE.Points) &&
+      !(obj instanceof THREE.InstancedMesh)
+    ) {
+      return;
+    }
     obj.geometry.dispose();
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of mats) {
@@ -420,11 +638,13 @@ interface DropletState {
 }
 
 /**
- * Moteur Three.js PBR hors-ligne pour le Terrarium 3D vivant (Jalon 7).
- * - Vivarium verre & bois naturel avec accès 360° + dessus
- * - Substrat coco/mousse, rameaux de ronce 3D, brume d'humidité & pulvérisateur
- * - 4 modèles `.glb` organiques (femelle, mâle, jeune, œuf) animés
- * - Mode Camouflage naturel vs Mode Révélation (surbrillance douce)
+ * Moteur Three.js PBR photoréaliste hors-ligne pour le Terrarium 3D vivant (Jalon 7B).
+ * - IBL RoomEnvironment + lumière fenêtre chaude + ombres douces PCFSoftShadowMap (1024 mobile / 2048 desktop)
+ * - Cage en verre avec reflets spéculaires, montants chanfreinés aluminium/silicone noir, grille métallique fine, plateau bois naturel
+ * - Substrat organique 512×512 (albedo + normalMap + roughnessMap), éclats d'écorce InstancedMesh, pot terre cuite poreuse, ronces translucides
+ * - Buse de brumisation fixée sur le montant d'angle supérieur avec collier noir & tuyau longeant le montant
+ * - Micro-brume + fines gouttelettes d'eau perlantes sur les parois vitrées s'estompant progressivement
+ * - 4 modèles `.glb` HD du Laboratoire avec respiration/balancement organique
  */
 export class TerrariumEngine {
   private readonly canvas: HTMLCanvasElement;
@@ -441,6 +661,8 @@ export class TerrariumEngine {
   private readonly brambleLeaves: THREE.Mesh[] = [];
   private readonly brambleLeafMat: THREE.MeshPhysicalMaterial;
   private readonly dewdropGroup = new THREE.Group();
+  private readonly glassBeadsMat: THREE.MeshPhysicalMaterial;
+  private readonly glassBeadsMesh: THREE.InstancedMesh;
 
   private readonly clickableRoots: THREE.Object3D[] = [];
   private readonly entityAnchors = new Map<TerrariumEngineEntityId, THREE.Object3D>();
@@ -460,15 +682,24 @@ export class TerrariumEngine {
   private extraLaidEggGroup: THREE.Group | null = null;
   private fallingEggProgress = -1;
 
-  // Système de gouttelettes de pulvérisation
-  private readonly dropletCount = 120;
+  // Origine exacte de la buse fixée sur le montant supérieur droit avant
+  private readonly nozzleTipPos = new THREE.Vector3(
+    VIVARIUM_HALF_W - 0.11,
+    VIVARIUM_H - 0.18,
+    VIVARIUM_HALF_D - 0.11,
+  );
+
+  // Micro-brume en suspension
+  private readonly dropletCount = 135;
   private readonly droplets: DropletState[] = [];
   private readonly dropletPositions: Float32Array;
   private readonly dropletGeometry: THREE.BufferGeometry;
   private readonly dropletPoints: THREE.Points;
   private mistTimer = 0;
+  /** Opacité décroissante des gouttelettes perlantes sur les vitres [0..1]. */
+  private glassCondensation = 0;
 
-  // Paramètres écologiques vivants
+  // Paramètres écologiques
   private humidity = 72;
   private foliageFreshness = 84;
   private temperature = 24;
@@ -484,7 +715,6 @@ export class TerrariumEngine {
   private elapsedSec = 0;
   private lastTickMs = 0;
 
-  // Animation de caméra
   private cameraAnim: {
     startMs: number;
     durationMs: number;
@@ -494,7 +724,6 @@ export class TerrariumEngine {
     toTarget: THREE.Vector3;
   } | null = null;
 
-  // Picking clic vs drag
   private pointerDownPos: { x: number; y: number } | null = null;
   private readonly raycaster = new THREE.Raycaster();
   private readonly tmpVec = new THREE.Vector3();
@@ -521,19 +750,20 @@ export class TerrariumEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(getOptimalPixelRatio());
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xeee8da);
-    this.fog = new THREE.FogExp2(0xe4ecde, 0.028);
+    this.scene.background = new THREE.Color(0xede7d9);
+    this.fog = new THREE.FogExp2(0xe6ede0, 0.024);
     this.scene.fog = this.fog;
 
-    this.envTexture = createGreenhouseEnvironment(this.renderer);
+    // IBL photoréaliste local via RoomEnvironment + PMREMGenerator (zéro requête externe)
+    this.envTexture = createRoomIBL(this.renderer);
     this.scene.environment = this.envTexture;
-    this.scene.environmentIntensity = 0.68;
+    this.scene.environmentIntensity = 0.72;
 
     const width = Math.max(1, canvas.clientWidth || 720);
     const height = Math.max(1, canvas.clientHeight || 500);
@@ -560,59 +790,61 @@ export class TerrariumEngine {
     };
     this.controls.addEventListener('start', this.handleControlsStart);
 
-    // Éclairage naturel de serre / muséum
-    const hemi = new THREE.HemisphereLight(0xfffef8, 0x8ea378, 0.84);
+    // Éclairage naturel type fenêtre chaude + rebond botanique
+    const hemi = new THREE.HemisphereLight(0xfffdf6, 0x7d9269, 0.65);
     this.scene.add(hemi);
 
-    const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.5);
-    sunLight.position.set(2.4, 4.2, 2.2);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.near = 0.8;
-    sunLight.shadow.camera.far = 11;
-    sunLight.shadow.camera.left = -1.9;
-    sunLight.shadow.camera.right = 1.9;
-    sunLight.shadow.camera.top = 1.9;
-    sunLight.shadow.camera.bottom = -1.9;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.015;
-    sunLight.shadow.radius = 3.5;
-    this.scene.add(sunLight);
+    const shadowRes = isMobileViewport() ? 1024 : 2048;
+    const windowLight = new THREE.DirectionalLight(0xfff2dc, 1.65);
+    windowLight.position.set(2.6, 4.3, 2.4);
+    windowLight.castShadow = true;
+    windowLight.shadow.mapSize.set(shadowRes, shadowRes);
+    windowLight.shadow.camera.near = 0.8;
+    windowLight.shadow.camera.far = 11.5;
+    windowLight.shadow.camera.left = -2.0;
+    windowLight.shadow.camera.right = 2.0;
+    windowLight.shadow.camera.top = 2.0;
+    windowLight.shadow.camera.bottom = -2.0;
+    windowLight.shadow.bias = -0.0004;
+    windowLight.shadow.normalBias = 0.014;
+    windowLight.shadow.radius = 3.2;
+    this.scene.add(windowLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe5f4ea, 0.52);
-    fillLight.position.set(-2.6, 2.0, -1.8);
+    const fillLight = new THREE.DirectionalLight(0xe4f3ec, 0.46);
+    fillLight.position.set(-2.8, 2.0, -1.9);
     this.scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd4ebb3, 0.45);
-    rimLight.position.set(0.2, 1.4, -2.5);
+    const rimLight = new THREE.DirectionalLight(0xd9f0b8, 0.48);
+    rimLight.position.set(0.1, 1.5, -2.7);
     this.scene.add(rimLight);
 
     this.scene.add(this.rootGroup);
 
-    // Matériau foliaire de ronce partagé (réactif à la fraîcheur)
+    // Matériau foliaire de ronce PBR (nervures + normale + légère translucidité)
     const leafTex = createBrambleLeafTextures();
     this.brambleLeafMat = new THREE.MeshPhysicalMaterial({
       map: leafTex.map,
-      bumpMap: leafTex.bumpMap,
-      bumpScale: 0.012,
-      roughness: 0.58,
+      normalMap: leafTex.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: leafTex.roughnessMap,
+      roughness: 0.62,
       metalness: 0.0,
-      sheen: 0.36,
-      sheenColor: new THREE.Color(0x88b85a),
-      sheenRoughness: 0.72,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.55,
-      emissive: new THREE.Color(0x1f3612),
-      emissiveIntensity: 0.08,
+      sheen: 0.42,
+      sheenColor: new THREE.Color(0x90c260),
+      sheenRoughness: 0.68,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.48,
+      emissive: new THREE.Color(0x254216),
+      emissiveIntensity: 0.12,
       side: THREE.DoubleSide,
     });
 
-    // Courbes de tiges pour déplacement organique du mâle et du jeune
+    // Courbes de tiges pour déplacement organique du mâle et de la nymphe
     this.maleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.08, 0.2, -0.08),
-      new THREE.Vector3(0.28, 0.68, -0.14),
-      new THREE.Vector3(0.42, 1.14, -0.06),
-      new THREE.Vector3(0.58, 1.44, 0.08),
+      new THREE.Vector3(0.28, 0.74, -0.14),
+      new THREE.Vector3(0.44, 1.26, -0.06),
+      new THREE.Vector3(0.6, 1.54, 0.08),
     ]);
     this.nymphCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.04, 0.16, 0.06),
@@ -624,9 +856,26 @@ export class TerrariumEngine {
     this.buildVivariumEnclosure();
     this.buildSubstrateAndMoss();
     this.buildBrambleBranches();
-    this.buildMistNozzle();
+    this.buildCornerMountedMistNozzle();
 
-    // Particules de gouttelettes d'eau
+    // Fines gouttelettes perlantes sur les 4 parois vitrées (s'estompent progressivement)
+    this.glassBeadsMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4fbff,
+      transparent: true,
+      opacity: 0,
+      roughness: 0.03,
+      metalness: 0.02,
+      reflectivity: 0.95,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.4,
+      depthWrite: false,
+    });
+    this.glassBeadsMesh = this.buildGlassCondensationBeads();
+    this.glassBeadsMesh.visible = false;
+    this.rootGroup.add(this.glassBeadsMesh);
+
+    // Particules de micro-brume émises depuis la buse d'angle
     this.dropletPositions = new Float32Array(this.dropletCount * 3);
     for (let i = 0; i < this.dropletCount; i++) {
       this.droplets.push({ x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1 });
@@ -639,12 +888,12 @@ export class TerrariumEngine {
     );
     const dropletMat = new THREE.PointsMaterial({
       map: createDropletTexture(),
-      size: 0.065,
+      size: 0.058,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.82,
       depthWrite: false,
       blending: THREE.NormalBlending,
-      color: 0xeaf8ff,
+      color: 0xeef9ff,
     });
     this.dropletPoints = new THREE.Points(this.dropletGeometry, dropletMat);
     this.dropletPoints.frustumCulled = false;
@@ -680,121 +929,174 @@ export class TerrariumEngine {
   }
 
   private buildVivariumEnclosure(): void {
-    const woodTex = createWoodTexture();
-    const woodMat = new THREE.MeshStandardMaterial({
-      map: woodTex,
-      roughness: 0.78,
-      metalness: 0.04,
-    });
-    const darkWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x523e2c,
-      roughness: 0.82,
-      metalness: 0.05,
-    });
-
-    // Ombre douce sous le terrarium
+    // 1. Plateau en bois naturel sous le vivarium + ombre portée douce
     const shadowFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 5.6),
-      new THREE.ShadowMaterial({ color: 0x263522, opacity: 0.18 }),
+      new THREE.PlaneGeometry(6.2, 6.2),
+      new THREE.ShadowMaterial({ color: 0x253321, opacity: 0.2 }),
     );
     shadowFloor.rotation.x = -Math.PI / 2;
-    shadowFloor.position.y = -0.14;
+    shadowFloor.position.y = -0.175;
     shadowFloor.receiveShadow = true;
     this.rootGroup.add(shadowFloor);
 
-    // Socle en bois naturel
-    const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.14, 1.68), woodMat);
-    baseMesh.position.y = -0.07;
-    baseMesh.castShadow = true;
-    baseMesh.receiveShadow = true;
-    this.rootGroup.add(baseMesh);
+    const woodTex = createNaturalWoodTextures();
+    const woodTrayMat = new THREE.MeshStandardMaterial({
+      map: woodTex.map,
+      roughnessMap: woodTex.roughnessMap,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
+    const woodTray = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.09, 1.92), woodTrayMat);
+    woodTray.position.y = -0.13;
+    woodTray.castShadow = true;
+    woodTray.receiveShadow = true;
+    this.rootGroup.add(woodTray);
 
-    // 4 montants d'angle fins en bois
-    const postGeo = new THREE.BoxGeometry(0.055, 1.76, 0.055);
+    // 2. Cadre aluminium anodisé noir chanfreiné + joints silicone noir
+    const aluminumMat = new THREE.MeshStandardMaterial({
+      color: 0x202322,
+      roughness: 0.34,
+      metalness: 0.62,
+    });
+    const siliconeMat = new THREE.MeshStandardMaterial({
+      color: 0x151716,
+      roughness: 0.68,
+      metalness: 0.06,
+    });
+
+    // Socle inférieur noir étanche posé sur le plateau bois
+    const lowerFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(VIVARIUM_HALF_W * 2 + 0.07, 0.085, VIVARIUM_HALF_D * 2 + 0.07),
+      aluminumMat,
+    );
+    lowerFrame.position.y = -0.042;
+    lowerFrame.castShadow = true;
+    lowerFrame.receiveShadow = true;
+    this.rootGroup.add(lowerFrame);
+
+    // 4 montants verticaux chanfreinés en aluminium noir
+    const postGeo = createChamferedBeamGeometry(0.052, 0.052, VIVARIUM_H);
+    postGeo.rotateX(Math.PI / 2);
     const corners: [number, number][] = [
-      [-1.12, -0.79],
-      [1.12, -0.79],
-      [-1.12, 0.79],
-      [1.12, 0.79],
+      [-VIVARIUM_HALF_W, -VIVARIUM_HALF_D],
+      [VIVARIUM_HALF_W, -VIVARIUM_HALF_D],
+      [-VIVARIUM_HALF_W, VIVARIUM_HALF_D],
+      [VIVARIUM_HALF_W, VIVARIUM_HALF_D],
     ];
     for (const [cx, cz] of corners) {
-      const post = new THREE.Mesh(postGeo, darkWoodMat);
-      post.position.set(cx, 0.88, cz);
+      const post = new THREE.Mesh(postGeo, aluminumMat);
+      post.position.set(cx, VIVARIUM_H / 2, cz);
       post.castShadow = true;
+      post.receiveShadow = true;
       this.rootGroup.add(post);
+
+      // Fin joint silicone noir à l'intérieur de l'angle
+      const bead = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, VIVARIUM_H - 0.04, 0.012),
+        siliconeMat,
+      );
+      bead.position.set(cx - Math.sign(cx) * 0.026, VIVARIUM_H / 2, cz - Math.sign(cz) * 0.026);
+      this.rootGroup.add(bead);
     }
 
-    // Cadre supérieur ajouré (accès libre par le dessus)
-    const topBarLong = new THREE.BoxGeometry(2.3, 0.05, 0.055);
-    const topBarShort = new THREE.BoxGeometry(0.055, 0.05, 1.64);
-    for (const tz of [-0.79, 0.79]) {
-      const bar = new THREE.Mesh(topBarLong, darkWoodMat);
-      bar.position.set(0, 1.75, tz);
-      this.rootGroup.add(bar);
-    }
-    for (const tx of [-1.12, 1.12]) {
-      const bar = new THREE.Mesh(topBarShort, darkWoodMat);
-      bar.position.set(tx, 1.75, 0);
+    // Traverses supérieures chanfreinées
+    const topBarLongGeo = createChamferedBeamGeometry(0.048, 0.048, VIVARIUM_HALF_W * 2 + 0.05);
+    topBarLongGeo.rotateY(Math.PI / 2);
+    for (const tz of [-VIVARIUM_HALF_D, VIVARIUM_HALF_D]) {
+      const bar = new THREE.Mesh(topBarLongGeo, aluminumMat);
+      bar.position.set(0, VIVARIUM_H, tz);
+      bar.castShadow = true;
       this.rootGroup.add(bar);
     }
 
-    // 4 parois vitrées avec reflets subtils (FrontSide pour ne jamais voiler l'intérieur)
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xeef7f2,
+    const topBarShortGeo = createChamferedBeamGeometry(0.048, 0.048, VIVARIUM_HALF_D * 2 + 0.05);
+    for (const tx of [-VIVARIUM_HALF_W, VIVARIUM_HALF_W]) {
+      const bar = new THREE.Mesh(topBarShortGeo, aluminumMat);
+      bar.position.set(tx, VIVARIUM_H, 0);
+      bar.castShadow = true;
+      this.rootGroup.add(bar);
+    }
+
+    // 3. Grille d'aération fine en maille métallique sur le dessus
+    const meshTex = createTopMeshTexture();
+    const topScreenMat = new THREE.MeshStandardMaterial({
+      map: meshTex,
       transparent: true,
-      opacity: 0.13,
-      roughness: 0.06,
+      opacity: 0.42,
+      roughness: 0.36,
+      metalness: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const topScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(VIVARIUM_HALF_W * 2 - 0.04, VIVARIUM_HALF_D * 2 - 0.04),
+      topScreenMat,
+    );
+    topScreen.rotation.x = -Math.PI / 2;
+    topScreen.position.y = VIVARIUM_H + 0.008;
+    this.rootGroup.add(topScreen);
+
+    // 4. Parois vitrées réalistes avec reflets spéculaires naturels (MeshPhysicalMaterial)
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf2faf6,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.04,
       metalness: 0.04,
-      reflectivity: 0.88,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08,
+      ior: 1.5,
+      reflectivity: 0.92,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.15,
       depthWrite: false,
       side: THREE.FrontSide,
     });
 
     const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.18, 1.7), glassMat);
-    frontGlass.position.set(0, 0.87, 0.79);
+    frontGlass.position.set(0, 0.88, VIVARIUM_HALF_D);
     this.rootGroup.add(frontGlass);
 
     const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.18, 1.7), glassMat);
-    backGlass.position.set(0, 0.87, -0.79);
+    backGlass.position.set(0, 0.88, -VIVARIUM_HALF_D);
     backGlass.rotation.y = Math.PI;
     this.rootGroup.add(backGlass);
 
     const rightGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.7), glassMat);
-    rightGlass.position.set(1.12, 0.87, 0);
+    rightGlass.position.set(VIVARIUM_HALF_W, 0.88, 0);
     rightGlass.rotation.y = Math.PI / 2;
     this.rootGroup.add(rightGlass);
 
     const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.7), glassMat);
-    leftGlass.position.set(-1.12, 0.87, 0);
+    leftGlass.position.set(-VIVARIUM_HALF_W, 0.88, 0);
     leftGlass.rotation.y = -Math.PI / 2;
     this.rootGroup.add(leftGlass);
   }
 
   private buildSubstrateAndMoss(): void {
     const substrateGroup = new THREE.Group();
-    const { map, bumpMap } = createSubstrateTextures();
+    const { map, normalMap, roughnessMap } = createOrganicSubstrateTextures();
 
-    const groundGeo = new THREE.PlaneGeometry(2.16, 1.5, 28, 20);
+    // Lit de terreau et mousse forestière (normalMap + roughnessMap 512×512)
+    const groundGeo = new THREE.PlaneGeometry(2.16, 1.5, 36, 26);
     groundGeo.rotateX(-Math.PI / 2);
     const pos = groundGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const mound =
-        0.045 +
-        Math.sin(x * 2.4 + 0.6) * 0.022 +
+        0.048 +
+        Math.sin(x * 2.5 + 0.6) * 0.022 +
         Math.cos(z * 3.1 - 0.4) * 0.018 +
-        Math.sin((x + z) * 4.2) * 0.008;
+        Math.sin((x + z) * 4.5) * 0.008;
       pos.setY(i, mound);
     }
     groundGeo.computeVertexNormals();
 
     const groundMat = new THREE.MeshStandardMaterial({
       map,
-      bumpMap,
-      bumpScale: 0.024,
+      normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap,
       roughness: 0.94,
       metalness: 0.0,
     });
@@ -802,28 +1104,28 @@ export class TerrariumEngine {
     groundMesh.receiveShadow = true;
     substrateGroup.add(groundMesh);
 
-    // Bordure terre visible derrière la vitre basse
+    // Tranche de substrat visible derrière la vitre basse
     const soilSlab = new THREE.Mesh(
       new THREE.BoxGeometry(2.15, 0.075, 1.49),
-      new THREE.MeshStandardMaterial({ color: 0x433122, roughness: 0.96 }),
+      new THREE.MeshStandardMaterial({ color: 0x3d2c1e, roughness: 0.96 }),
     );
     soilSlab.position.y = 0.032;
     substrateGroup.add(soilSlab);
 
-    // Coussins de mousse 3D organiques
+    // Coussins de mousse forestière veloutés en relief
     const mossMat = new THREE.MeshPhysicalMaterial({
-      color: 0x527a39,
-      roughness: 0.92,
-      sheen: 0.55,
-      sheenColor: new THREE.Color(0x88b55d),
+      color: 0x486e32,
+      roughness: 0.93,
+      sheen: 0.62,
+      sheenColor: new THREE.Color(0x84b357),
       sheenRoughness: 0.85,
     });
     const mossSpecs: [number, number, number, number, number][] = [
-      [-0.64, 0.06, -0.32, 0.28, 0.07],
-      [-0.32, 0.06, 0.36, 0.24, 0.06],
-      [0.54, 0.06, 0.38, 0.26, 0.065],
-      [0.68, 0.06, -0.28, 0.22, 0.06],
-      [0.05, 0.06, -0.44, 0.25, 0.055],
+      [-0.64, 0.06, -0.32, 0.27, 0.065],
+      [-0.32, 0.06, 0.36, 0.24, 0.055],
+      [0.54, 0.06, 0.38, 0.25, 0.06],
+      [0.68, 0.06, -0.28, 0.22, 0.055],
+      [0.05, 0.06, -0.44, 0.24, 0.052],
     ];
     for (const [mx, my, mz, r, h] of mossSpecs) {
       const mMesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), mossMat);
@@ -833,29 +1135,85 @@ export class TerrariumEngine {
       substrateGroup.add(mMesh);
     }
 
-    // Petits galets naturels & écorce décorative
-    const pebbleMat = new THREE.MeshStandardMaterial({ color: 0x877b6e, roughness: 0.84 });
-    const pebbles: [number, number, number, number][] = [
-      [0.34, 0.065, 0.42, 0.065],
-      [-0.74, 0.065, 0.22, 0.055],
-      [0.78, 0.06, 0.14, 0.05],
-    ];
-    for (const [px, py, pz, pr] of pebbles) {
-      const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), pebbleMat);
-      pebble.scale.set(1.3, 0.58, 0.95);
-      pebble.position.set(px, py, pz);
-      pebble.castShadow = true;
-      pebble.receiveShadow = true;
-      substrateGroup.add(pebble);
-    }
+    // Éclats d'écorce organiques en InstancedMesh (68 pièces, 1 seul draw call)
+    const barkCount = 68;
+    const barkGeo = new THREE.DodecahedronGeometry(0.032, 0);
+    const barkMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.92,
+      metalness: 0.0,
+    });
+    const barkInstanced = new THREE.InstancedMesh(barkGeo, barkMat, barkCount);
+    barkInstanced.castShadow = true;
+    barkInstanced.receiveShadow = true;
 
-    // Petit pot d'hydratation en terre cuite maintenant les rameaux frais
-    const potMat = new THREE.MeshStandardMaterial({ color: 0x9c6d4e, roughness: 0.78 });
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 20), potMat);
-    pot.position.set(0.02, 0.14, -0.05);
+    let bSeed = 5413;
+    const bRand = () => {
+      bSeed = (bSeed * 16807) % 2147483647;
+      return (bSeed - 1) / 2147483646;
+    };
+    const dummy = new THREE.Object3D();
+    const barkPalette = [
+      new THREE.Color(0x5c3e26),
+      new THREE.Color(0x6e4b30),
+      new THREE.Color(0x4b3220),
+      new THREE.Color(0x7c593c),
+    ];
+    for (let i = 0; i < barkCount; i++) {
+      let bx = (bRand() - 0.5) * 1.92;
+      const bz = (bRand() - 0.5) * 1.3;
+      // Évite le pot central
+      if (Math.hypot(bx - 0.02, bz + 0.05) < 0.24) {
+        bx += bx >= 0 ? 0.28 : -0.28;
+      }
+      const by =
+        0.062 +
+        Math.sin(bx * 2.5 + 0.6) * 0.018 +
+        Math.cos(bz * 3.1 - 0.4) * 0.014;
+      dummy.position.set(bx, by, bz);
+      dummy.rotation.set(bRand() * 0.5, bRand() * Math.PI * 2, bRand() * 0.5);
+      dummy.scale.set(0.8 + bRand() * 1.3, 0.24 + bRand() * 0.22, 0.6 + bRand() * 0.85);
+      dummy.updateMatrix();
+      barkInstanced.setMatrixAt(i, dummy.matrix);
+      barkInstanced.setColorAt(i, barkPalette[i % barkPalette.length]!);
+    }
+    barkInstanced.instanceMatrix.needsUpdate = true;
+    if (barkInstanced.instanceColor) barkInstanced.instanceColor.needsUpdate = true;
+    substrateGroup.add(barkInstanced);
+
+    // Pot en terre cuite poreuse tourné (LatheGeometry avec rebord)
+    const potProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.105, 0.0),
+      new THREE.Vector2(0.135, 0.19),
+      new THREE.Vector2(0.15, 0.205),
+      new THREE.Vector2(0.15, 0.235),
+      new THREE.Vector2(0.128, 0.238),
+      new THREE.Vector2(0.12, 0.19),
+    ];
+    const potGeo = new THREE.LatheGeometry(potProfile, 28);
+    const terraTex = createTerracottaTextures();
+    const potMat = new THREE.MeshStandardMaterial({
+      map: terraTex.map,
+      roughnessMap: terraTex.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const pot = new THREE.Mesh(potGeo, potMat);
+    pot.position.set(0.02, 0.04, -0.05);
     pot.castShadow = true;
     pot.receiveShadow = true;
     substrateGroup.add(pot);
+
+    // Surface humide à l'intérieur du pot
+    const potSoil = new THREE.Mesh(
+      new THREE.CircleGeometry(0.124, 20),
+      new THREE.MeshStandardMaterial({ color: 0x352518, roughness: 0.82 }),
+    );
+    potSoil.rotation.x = -Math.PI / 2;
+    potSoil.position.set(0.02, 0.245, -0.05);
+    substrateGroup.add(potSoil);
 
     tagEntitySubtree(substrateGroup, 'substrat');
     this.rootGroup.add(substrateGroup);
@@ -870,14 +1228,13 @@ export class TerrariumEngine {
   private buildBrambleBranches(): void {
     const brambleGroup = new THREE.Group();
     const stemMat = new THREE.MeshStandardMaterial({
-      color: 0x526138,
-      roughness: 0.82,
+      color: 0x4f6035,
+      roughness: 0.8,
       metalness: 0.02,
     });
-    const thornMat = new THREE.MeshStandardMaterial({ color: 0x6f4f38, roughness: 0.8 });
+    const thornMat = new THREE.MeshStandardMaterial({ color: 0x6b4b35, roughness: 0.8 });
     const leafGeo = createSerratedLeafGeometry();
 
-    // 4 tiges arquées de ronce (Rubus)
     const curves: THREE.CatmullRomCurve3[] = [
       // Tige principale gauche (accueille la femelle)
       new THREE.CatmullRomCurve3([
@@ -886,9 +1243,7 @@ export class TerrariumEngine {
         new THREE.Vector3(-0.46, 0.96, 0.16),
         new THREE.Vector3(-0.74, 1.24, 0.06),
       ]),
-      // Tige haute droite (accueille le mâle)
       this.maleCurve,
-      // Pousse basse centrale (accueille le jeune)
       this.nymphCurve,
       // Tige arrière équilibrant la profondeur 360°
       new THREE.CatmullRomCurve3([
@@ -900,32 +1255,30 @@ export class TerrariumEngine {
     ];
 
     const dewMat = new THREE.MeshPhysicalMaterial({
-      color: 0xeaf8ff,
+      color: 0xf0faff,
       transparent: true,
-      opacity: 0.78,
-      roughness: 0.05,
+      opacity: 0.82,
+      roughness: 0.04,
       clearcoat: 1.0,
     });
-    const dewGeo = new THREE.SphereGeometry(0.012, 8, 8);
+    const dewGeo = new THREE.SphereGeometry(0.011, 8, 8);
 
     curves.forEach((curve, curveIdx) => {
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, curveIdx === 2 ? 0.015 : 0.02, 8, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, curveIdx === 2 ? 0.014 : 0.019, 8, false);
       const stemMesh = new THREE.Mesh(tubeGeo, stemMat);
       stemMesh.castShadow = true;
       stemMesh.receiveShadow = true;
       brambleGroup.add(stemMesh);
 
-      // Petites épines typiques de la ronce
       for (let k = 1; k <= 5; k++) {
         const t = k * 0.17;
         const p = curve.getPointAt(t);
-        const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.022, 5), thornMat);
+        const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.021, 5), thornMat);
         thorn.position.copy(p);
         thorn.rotation.set(k * 1.1, curveIdx * 1.4, (k % 2 === 0 ? 1 : -1) * 1.2);
         brambleGroup.add(thorn);
       }
 
-      // Feuilles composées de ronce (triplets ou paires alternées)
       const leafStops = curveIdx === 2 ? [0.34, 0.56, 0.76, 0.94] : [0.28, 0.46, 0.64, 0.8, 0.95];
       leafStops.forEach((t, idx) => {
         const pt = curve.getPointAt(t);
@@ -935,7 +1288,8 @@ export class TerrariumEngine {
         const leafCountAtNode = idx >= 2 ? 2 : 1;
         for (let sub = 0; sub < leafCountAtNode; sub++) {
           const leaf = new THREE.Mesh(leafGeo, this.brambleLeafMat);
-          const scale = (0.76 + ((idx + curveIdx + sub) % 3) * 0.16) * (curveIdx === 2 ? 0.82 : 1.0);
+          const scale =
+            (0.76 + ((idx + curveIdx + sub) % 3) * 0.16) * (curveIdx === 2 ? 0.82 : 1.0);
           leaf.scale.setScalar(scale);
           leaf.position.copy(pt);
           leaf.rotation.set(
@@ -950,7 +1304,6 @@ export class TerrariumEngine {
           brambleGroup.add(leaf);
           this.brambleLeaves.push(leaf);
 
-          // Petite gouttelette de rosée (visible après brumisation)
           if ((idx + sub) % 2 === 0) {
             const dew = new THREE.Mesh(dewGeo, dewMat);
             dew.position.copy(pt).add(new THREE.Vector3(sideSign * 0.07, 0.05, 0.03));
@@ -970,31 +1323,124 @@ export class TerrariumEngine {
     this.entityAnchors.set('ronce', ronceAnchor);
   }
 
-  private buildMistNozzle(): void {
-    const nozzleGroup = new THREE.Group();
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0x9b865c,
-      roughness: 0.35,
-      metalness: 0.65,
-    });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.11, 12), brassMat);
-    nozzleGroup.add(body);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.035, 10), brassMat);
-    tip.position.y = -0.07;
-    tip.rotation.x = Math.PI;
-    nozzleGroup.add(tip);
+  /**
+   * Fixe la buse de brumisation directement sur le montant d'angle supérieur droit
+   * avec un collier noir de serrage et un fin tuyau d'alimentation longeant le montant.
+   * Zéro objet flottant dans le vide.
+   */
+  private buildCornerMountedMistNozzle(): void {
+    const mountY = VIVARIUM_H - 0.14;
+    const postX = VIVARIUM_HALF_W;
+    const postZ = VIVARIUM_HALF_D;
 
-    nozzleGroup.position.set(0.95, 1.62, 0.56);
-    nozzleGroup.rotation.set(0.45, 0, -0.78);
-    this.rootGroup.add(nozzleGroup);
+    const clampMat = new THREE.MeshStandardMaterial({
+      color: 0x161817,
+      roughness: 0.45,
+      metalness: 0.25,
+    });
+    const metalNozzleMat = new THREE.MeshStandardMaterial({
+      color: 0x404644,
+      roughness: 0.28,
+      metalness: 0.82,
+    });
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1c1b,
+      roughness: 0.58,
+      metalness: 0.08,
+    });
+
+    const assembly = new THREE.Group();
+
+    // 1. Collier noir enserrant directement le montant d'angle supérieur
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.055, 0.074), clampMat);
+    collar.position.set(postX, mountY, postZ);
+    collar.castShadow = true;
+    assembly.add(collar);
+
+    // 2. Bras court articulé partant du collier vers l'intérieur du terrarium
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.11, 12), clampMat);
+    arm.position.set(postX - 0.055, mountY - 0.018, postZ - 0.055);
+    arm.rotation.set(0.32, 0, -Math.PI / 2.6);
+    arm.rotateY(-Math.PI / 4);
+    assembly.add(arm);
+
+    // 3. Tête de buse métallique orientée vers le bouquet de ronces
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.048, 14), metalNozzleMat);
+    head.position.copy(this.nozzleTipPos);
+    head.lookAt(0, 0.9, 0);
+    head.rotateX(Math.PI / 2);
+    assembly.add(head);
+
+    // 4. Fin tuyau d'alimentation longeant proprement la face interne du montant vertical
+    const tubeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(postX - 0.032, 0.02, postZ - 0.032),
+      new THREE.Vector3(postX - 0.032, mountY * 0.5, postZ - 0.032),
+      new THREE.Vector3(postX - 0.032, mountY - 0.01, postZ - 0.032),
+      new THREE.Vector3(postX - 0.06, mountY - 0.015, postZ - 0.06),
+    ]);
+    const supplyTube = new THREE.Mesh(
+      new THREE.TubeGeometry(tubeCurve, 24, 0.0085, 8, false),
+      tubeMat,
+    );
+    assembly.add(supplyTube);
+
+    // 2 petits colliers passe-câble le long du montant pour un ancrage réaliste
+    for (const clipY of [0.55, 1.12]) {
+      const clip = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.024, 0.066), clampMat);
+      clip.position.set(postX, clipY, postZ);
+      assembly.add(clip);
+    }
+
+    this.rootGroup.add(assembly);
+  }
+
+  /** InstancedMesh de 160 fines gouttelettes d'eau perlantes sur les 4 parois vitrées. */
+  private buildGlassCondensationBeads(): THREE.InstancedMesh {
+    const count = 160;
+    const beadGeo = new THREE.SphereGeometry(0.012, 8, 6);
+    const mesh = new THREE.InstancedMesh(beadGeo, this.glassBeadsMat, count);
+
+    let gSeed = 9973;
+    const gRand = () => {
+      gSeed = (gSeed * 16807) % 2147483647;
+      return (gSeed - 1) / 2147483646;
+    };
+
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const wall = i % 4;
+      const y = 0.28 + gRand() * 1.28;
+      const scaleR = 0.55 + gRand() * 1.05;
+      if (wall === 0) {
+        // Vitre avant
+        dummy.position.set((gRand() - 0.5) * 1.98, y, VIVARIUM_HALF_D - 0.008);
+        dummy.scale.set(scaleR, scaleR * 1.2, scaleR * 0.35);
+      } else if (wall === 1) {
+        // Vitre arrière
+        dummy.position.set((gRand() - 0.5) * 1.98, y, -VIVARIUM_HALF_D + 0.008);
+        dummy.scale.set(scaleR, scaleR * 1.2, scaleR * 0.35);
+      } else if (wall === 2) {
+        // Vitre droite
+        dummy.position.set(VIVARIUM_HALF_W - 0.008, y, (gRand() - 0.5) * 1.36);
+        dummy.scale.set(scaleR * 0.35, scaleR * 1.2, scaleR);
+      } else {
+        // Vitre gauche
+        dummy.position.set(-VIVARIUM_HALF_W + 0.008, y, (gRand() - 0.5) * 1.36);
+        dummy.scale.set(scaleR * 0.35, scaleR * 1.2, scaleR);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    return mesh;
   }
 
   private createRevealRing(radius: number): THREE.Mesh {
-    const ringGeo = new THREE.TorusGeometry(radius, 0.011, 12, 42);
+    const ringGeo = new THREE.TorusGeometry(radius, 0.009, 12, 42);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xf4c44e,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       depthTest: false,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -1037,9 +1483,9 @@ export class TerrariumEngine {
           }
         }
         if (foliage) {
-          mat.envMapIntensity = 0.65;
-          mat.sheen = 0.36;
-          mat.sheenColor = new THREE.Color(0x80aa4d);
+          mat.envMapIntensity = 0.68;
+          mat.sheen = 0.38;
+          mat.sheenColor = new THREE.Color(0x82ad4f);
           mat.sheenRoughness = 0.7;
           mat.clearcoat = 0.06;
           if (!mat.roughnessMap) mat.roughness = Math.max(mat.roughness, 0.6);
@@ -1049,8 +1495,8 @@ export class TerrariumEngine {
             mat.emissiveIntensity = 0.1;
           }
         } else {
-          mat.envMapIntensity = 0.5;
-          mat.sheen = 0.2;
+          mat.envMapIntensity = 0.52;
+          mat.sheen = 0.22;
           mat.sheenColor = new THREE.Color(0x5c3a20);
           if (!mat.roughnessMap) mat.roughness = Math.max(mat.roughness, 0.72);
         }
@@ -1103,7 +1549,7 @@ export class TerrariumEngine {
         return;
       }
 
-      // 1. Femelle adulte (camouflée sur la branche gauche)
+      // 1. Femelle adulte HD
       const femelleGroup = new THREE.Group();
       const femelleRoot = femelleGltf.scene;
       this.normalizeGlbToLength(femelleRoot, 0.44);
@@ -1121,7 +1567,7 @@ export class TerrariumEngine {
       this.revealRings.set('femelle', femelleRing);
       this.entityAnchors.set('femelle', femelleGroup);
 
-      // 2. Mâle adulte ailé (sur la haute tige droite)
+      // 2. Mâle adulte ailé HD
       const maleGroup = new THREE.Group();
       const maleRoot = maleGltf.scene;
       this.normalizeGlbToLength(maleRoot, 0.36);
@@ -1139,7 +1585,7 @@ export class TerrariumEngine {
       this.revealRings.set('male', maleRing);
       this.entityAnchors.set('male', maleGroup);
 
-      // 3. Jeune phasme / nymphe (sur la pousse tendre centrale)
+      // 3. Jeune nymphe HD
       const jeuneGroup = new THREE.Group();
       const jeuneRoot = jeuneGltf.scene;
       this.normalizeGlbToLength(jeuneRoot, 0.24);
@@ -1157,7 +1603,7 @@ export class TerrariumEngine {
       this.revealRings.set('jeune', jeuneRing);
       this.entityAnchors.set('jeune', jeuneGroup);
 
-      // 4. Œufs sur le substrat coco/mousse (grappe de 3 œufs + 1 œuf pondu en phase ponte)
+      // 4. Œufs HD sur le substrat coco/mousse
       const oeufGroup = new THREE.Group();
       oeufGroup.position.set(-0.32, 0.1, 0.36);
       const oeufRoot = oeufGltf.scene;
@@ -1176,7 +1622,6 @@ export class TerrariumEngine {
         oeufGroup.add(eggInstance);
       });
 
-      // 4e œuf qui apparaît lors de la ponte
       const extraEgg = oeufRoot.clone(true);
       extraEgg.position.set(0.03, 0.015, -0.09);
       extraEgg.rotation.set(0.35, 0.8, 0.2);
@@ -1195,7 +1640,6 @@ export class TerrariumEngine {
       this.revealRings.set('oeuf', oeufRing);
       this.entityAnchors.set('oeuf', oeufGroup);
 
-      // Petite capsule d'œuf qui tombe doucement de la femelle lors de la phase de ponte
       const fallingEgg = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.018, 0.028, 6, 10),
         new THREE.MeshStandardMaterial({ color: 0x6b4c32, roughness: 0.75 }),
@@ -1234,13 +1678,11 @@ export class TerrariumEngine {
     const phaseChanged = this.lifecyclePhase !== state.lifecyclePhase;
     this.lifecyclePhase = state.lifecyclePhase;
 
-    // Fraîcheur des feuilles de ronce (vert tendre frais → légèrement pâli/grignoté)
     const freshT = THREE.MathUtils.clamp((this.foliageFreshness - 35) / 65, 0, 1);
     this.brambleLeafMat.color.copy(this.tmpColorNibbled).lerp(this.tmpColorFresh, freshT);
 
-    // Brume d'humidité douce
     const humFactor = THREE.MathUtils.clamp((this.humidity - 45) / 55, 0, 1);
-    this.fog.density = 0.016 + humFactor * 0.024 + (this.mistTimer > 0 ? 0.018 : 0);
+    this.fog.density = 0.014 + humFactor * 0.02 + (this.mistTimer > 0 ? 0.022 : 0);
     this.dewdropGroup.visible = this.humidity >= 72 || this.mistTimer > 0;
 
     if (phaseChanged) {
@@ -1250,19 +1692,24 @@ export class TerrariumEngine {
 
   public triggerMist(): void {
     this.mistTimer = 2.8;
+    this.glassCondensation = 1.0;
+    this.glassBeadsMesh.visible = true;
+    this.glassBeadsMat.opacity = 0.72;
     this.dewdropGroup.visible = true;
+
+    const origin = this.nozzleTipPos;
     for (let i = 0; i < this.dropletCount; i++) {
       const d = this.droplets[i]!;
-      const spreadX = (Math.random() - 0.5) * 0.65;
-      const spreadY = (Math.random() - 0.5) * 0.45;
-      const spreadZ = (Math.random() - 0.5) * 0.65;
-      d.x = 0.92 + (Math.random() - 0.5) * 0.05;
-      d.y = 1.56 + (Math.random() - 0.5) * 0.05;
-      d.z = 0.54 + (Math.random() - 0.5) * 0.05;
-      d.vx = -0.82 + spreadX;
-      d.vy = -0.25 + spreadY;
-      d.vz = -0.45 + spreadZ;
-      d.maxLife = 0.9 + Math.random() * 1.4;
+      const spreadX = (Math.random() - 0.5) * 0.62;
+      const spreadY = (Math.random() - 0.5) * 0.42;
+      const spreadZ = (Math.random() - 0.5) * 0.62;
+      d.x = origin.x + (Math.random() - 0.5) * 0.03;
+      d.y = origin.y + (Math.random() - 0.5) * 0.03;
+      d.z = origin.z + (Math.random() - 0.5) * 0.03;
+      d.vx = -0.86 + spreadX;
+      d.vy = -0.22 + spreadY;
+      d.vz = -0.58 + spreadZ;
+      d.maxLife = 0.95 + Math.random() * 1.45;
       d.life = Math.random() * d.maxLife;
     }
   }
@@ -1336,6 +1783,7 @@ export class TerrariumEngine {
     if (this.disposed) return;
     const w = Math.max(1, Math.round(width));
     const h = Math.max(1, Math.round(height));
+    this.renderer.setPixelRatio(getOptimalPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
@@ -1387,7 +1835,7 @@ export class TerrariumEngine {
   }
 
   private applyRevealVisuals(t: number): void {
-    const pulse = this.reducedMotion ? 0.36 : 0.3 + Math.sin(t * 3.4) * 0.14;
+    const pulse = this.reducedMotion ? 0.34 : 0.28 + Math.sin(t * 3.4) * 0.14;
     for (const [id, ring] of this.revealRings) {
       ring.visible = this.revealMode;
       if (this.revealMode) {
@@ -1421,7 +1869,6 @@ export class TerrariumEngine {
     const hits = this.raycaster.intersectObjects(this.clickableRoots, true);
     if (hits.length === 0) return;
 
-    // Priorise un insecte si le rayon traverse à la fois une feuille et un phasme proche
     let chosen: TerrariumEngineEntityId | null = null;
     for (const hit of hits) {
       const entityId = hit.object.userData.entityId as TerrariumEngineEntityId | undefined;
@@ -1450,37 +1897,48 @@ export class TerrariumEngine {
     const warmthFactor = THREE.MathUtils.clamp((this.temperature - 18) / 10, 0.55, 1.25);
 
     if (!this.reducedMotion) {
-      // Balancement doux des feuilles de ronce
       for (const leaf of this.brambleLeaves) {
         const baseZ = (leaf.userData.baseRotZ as number | undefined) ?? 0;
         const phase = (leaf.userData.phase as number | undefined) ?? 0;
-        leaf.rotation.z = baseZ + Math.sin(t * 1.15 + phase) * 0.035;
+        leaf.rotation.z = baseZ + Math.sin(t * 1.15 + phase) * 0.032;
       }
 
-      // 1. Femelle : balancement mimétique de feuille au vent + petit grignotage périodique
+      // 1. Femelle : respiration subtile + balancement mimétique de feuille + grignotage
       const femelle = this.insectGroups.get('femelle');
       if (femelle) {
-        const sway = Math.sin(t * 1.45 * warmthFactor) * 0.095 + Math.sin(t * 2.9) * 0.025;
-        const nibble = Math.max(0, Math.sin(t * 0.55)) * 0.055;
+        const sway = Math.sin(t * 1.4 * warmthFactor) * 0.09 + Math.sin(t * 2.8) * 0.022;
+        const nibble = Math.max(0, Math.sin(t * 0.55)) * 0.05;
+        const breath = 1 + Math.sin(t * 2.1) * 0.014;
         femelle.rotation.set(0.62 + nibble, 0.55 + sway * 0.5, -0.35 + sway);
+        femelle.scale.set(1, breath, 1);
       }
 
-      // 2. Mâle : déplacement lent sur la tige droite + balancement mimétique
+      // 2. Mâle : déplacement lent sur la tige + respiration/balancement
       const male = this.insectGroups.get('male');
       if (male) {
         const curveT = 0.62 + Math.sin(t * 0.18 * warmthFactor) * 0.14;
         male.position.copy(this.maleCurve.getPointAt(curveT));
-        const sway = Math.sin(t * 1.65 + 1.2) * 0.085;
+        const sway = Math.sin(t * 1.65 + 1.2) * 0.082;
+        const breath = 1 + Math.sin(t * 2.4 + 0.7) * 0.014;
         male.rotation.set(0.48, -0.72 + sway * 0.4, 0.25 + sway);
+        male.scale.set(1, breath, 1);
       }
 
-      // 3. Jeune nymphe : grimpe doucement sur la pousse tendre centrale
+      // 3. Nymphe : grimpe doucement + respiration/balancement
       const jeune = this.insectGroups.get('jeune');
       if (jeune) {
         const curveT = 0.45 + Math.sin(t * 0.24 * warmthFactor + 0.8) * 0.18;
         jeune.position.copy(this.nymphCurve.getPointAt(curveT));
-        const sway = Math.sin(t * 1.9 + 2.1) * 0.075;
+        const sway = Math.sin(t * 1.9 + 2.1) * 0.072;
+        const baseScale =
+          this.lifecyclePhase === 'eclosion'
+            ? 0.84
+            : this.lifecyclePhase === 'mue'
+              ? 1.08
+              : 1.0;
+        const breath = baseScale * (1 + Math.sin(t * 2.7 + 1.5) * 0.015);
         jeune.rotation.set(0.55, 0.28 + sway * 0.5, 0.18 + sway);
+        jeune.scale.set(baseScale, breath, baseScale);
       }
 
       // 4. Ponte au sol animée pendant la phase `ponte`
@@ -1503,34 +1961,34 @@ export class TerrariumEngine {
       }
     }
 
-    // Surbrillance douce en mode Révélation
     if (this.revealMode) {
       this.applyRevealVisuals(t);
     }
 
-    // Gouttelettes de brumisation
+    // Micro-brume émise depuis la buse d'angle
     if (this.mistTimer > 0) {
       this.mistTimer = Math.max(0, this.mistTimer - deltaSec);
+      const origin = this.nozzleTipPos;
       const posAttr = this.dropletGeometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < this.dropletCount; i++) {
         const d = this.droplets[i]!;
         d.life += deltaSec;
         if (d.life >= d.maxLife) {
           if (this.mistTimer > 0.45) {
-            d.x = 0.92;
-            d.y = 1.56;
-            d.z = 0.54;
-            d.vx = -0.82 + (Math.random() - 0.5) * 0.65;
+            d.x = origin.x;
+            d.y = origin.y;
+            d.z = origin.z;
+            d.vx = -0.86 + (Math.random() - 0.5) * 0.62;
             d.vy = -0.22 + (Math.random() - 0.5) * 0.4;
-            d.vz = -0.45 + (Math.random() - 0.5) * 0.65;
+            d.vz = -0.58 + (Math.random() - 0.5) * 0.62;
             d.life = 0;
           } else {
             d.y = -10;
           }
         } else if (d.y > 0.08) {
-          d.vy -= 0.72 * deltaSec;
-          d.vx *= 1 - 0.35 * deltaSec;
-          d.vz *= 1 - 0.35 * deltaSec;
+          d.vy -= 0.68 * deltaSec;
+          d.vx *= 1 - 0.36 * deltaSec;
+          d.vz *= 1 - 0.36 * deltaSec;
           d.x += d.vx * deltaSec;
           d.y += d.vy * deltaSec;
           d.z += d.vz * deltaSec;
@@ -1544,6 +2002,15 @@ export class TerrariumEngine {
           posAttr.setXYZ(i, 0, -10, 0);
         }
         posAttr.needsUpdate = true;
+      }
+    }
+
+    // Évaporation progressive des gouttelettes perlantes sur les vitres (~8 s)
+    if (this.glassCondensation > 0 && this.mistTimer <= 0.6) {
+      this.glassCondensation = Math.max(0, this.glassCondensation - deltaSec * 0.125);
+      this.glassBeadsMat.opacity = this.glassCondensation * 0.72;
+      if (this.glassCondensation <= 0.005) {
+        this.glassBeadsMesh.visible = false;
       }
     }
   }
@@ -1613,10 +2080,13 @@ export class TerrariumEngine {
         this.tmpVec.x <= 1.04 &&
         this.tmpVec.y >= -1.04 &&
         this.tmpVec.y <= 1.04;
+      const x = (this.tmpVec.x * 0.5 + 0.5) * width;
+      const y = (-this.tmpVec.y * 0.5 + 0.5) * height;
       projected.push({
         id,
-        x: (this.tmpVec.x * 0.5 + 0.5) * width,
-        y: (-this.tmpVec.y * 0.5 + 0.5) * height,
+        x,
+        y,
+        xPct: (x / width) * 100,
         visible,
       });
     }

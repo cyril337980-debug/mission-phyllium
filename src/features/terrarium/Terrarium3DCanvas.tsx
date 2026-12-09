@@ -82,7 +82,12 @@ export default function Terrarium3DCanvas({
           for (const p of projected) {
             const btn = markerRefs.current[p.id];
             if (!btn) continue;
-            btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+            const placeLeft = p.xPct > 55;
+            btn.dataset.side = placeLeft ? 'left' : 'right';
+            btn.style.flexDirection = placeLeft ? 'row-reverse' : 'row';
+            btn.style.transform = placeLeft
+              ? `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(calc(-100% + 4px), -50%)`
+              : `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-4px, -50%)`;
             btn.style.opacity = p.visible ? '1' : '0';
             btn.style.pointerEvents = p.visible ? 'auto' : 'none';
           }
@@ -193,7 +198,7 @@ export default function Terrarium3DCanvas({
       data-terrarium-camera={cameraPreset}
       data-terrarium-reveal={revealMode ? 'true' : 'false'}
       onKeyDown={handleKeyDown}
-      className="relative w-full aspect-[4/3] min-h-[300px] sm:min-h-[420px] overflow-hidden rounded-2xl border-2 border-sage bg-[#EEE8DA] shadow-inner select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-forest"
+      className="relative w-full aspect-[4/3] min-h-[300px] sm:min-h-[420px] overflow-hidden rounded-2xl border-2 border-sage bg-[#EDE7D9] shadow-inner select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-forest"
     >
       <canvas
         ref={canvasRef}
@@ -204,7 +209,7 @@ export default function Terrarium3DCanvas({
       {!ready ? (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#EEE8DA]/85"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#EDE7D9]/85"
         >
           <span className="rounded-full border border-sage bg-paper px-4 py-2 text-xs sm:text-sm font-semibold text-forest shadow-sm">
             Installation du terrarium 3D vivant…
@@ -212,7 +217,7 @@ export default function Terrarium3DCanvas({
         </div>
       ) : null}
 
-      {/* Pastilles 3D projetées : affichées uniquement en mode Révélation ou pour les spécimens déjà repérés */}
+      {/* Repères déportés latéralement en Mode Révélation : micro-point 8 px + filet 12 px + étiquette compacte */}
       {TERRARIUM_ENTITIES.filter((e) => e.isInsect).map((entity) => {
         const spotted = spottedIds.includes(entity.id);
         const active = selectedEntityId === entity.id;
@@ -238,16 +243,35 @@ export default function Terrarium3DCanvas({
               top: 0,
               transform: 'translate3d(-9999px, -9999px, 0)',
             }}
-            className={`absolute z-20 inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-bold shadow-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-forest ${
-              active
-                ? 'border-paper bg-forest text-paper'
-                : spotted
-                  ? 'border-forest bg-sage-soft text-forest-deep'
-                  : 'border-[#B67E1C] bg-[#FFF8E6]/95 text-[#5D3F08]'
-            }`}
+            className="group absolute z-20 inline-flex items-center cursor-pointer focus-visible:outline-none"
           >
-            <span>{spotted ? '✓' : '✦'}</span>
-            <span>{entity.name}</span>
+            {/* Micro-point lumineux 8 px centré sur le spécimen */}
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full ring-2 ring-paper/95 shadow-[0_0_8px_rgba(244,196,78,0.95)] ${
+                active ? 'bg-forest' : spotted ? 'bg-[#4c8a72]' : 'bg-[#F4C44E]'
+              }`}
+            />
+            {/* Fin filet de liaison 12 px */}
+            <span
+              aria-hidden="true"
+              className={`h-[1.5px] w-3 shrink-0 ${
+                active ? 'bg-forest/90' : 'bg-[#D69B2A]/95'
+              }`}
+            />
+            {/* Étiquette compacte déportée latéralement (zéro chevauchement sur l'insecte) */}
+            <span
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold shadow-sm transition-colors group-focus-visible:ring-3 group-focus-visible:ring-forest ${
+                active
+                  ? 'border-paper bg-forest text-paper'
+                  : spotted
+                    ? 'border-forest bg-sage-soft/95 text-forest-deep'
+                    : 'border-[#B67E1C] bg-[#FFF8E6]/95 text-[#5D3F08]'
+              }`}
+            >
+              {spotted ? <span aria-hidden="true">✓</span> : null}
+              <span>{entity.name}</span>
+            </span>
           </button>
         );
       })}

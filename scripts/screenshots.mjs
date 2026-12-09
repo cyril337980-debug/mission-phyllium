@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(rootDir, 'docs/screenshots/jalon-7');
+const outDir = resolve(rootDir, 'docs/screenshots/jalon-7b');
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
@@ -213,7 +213,7 @@ try {
       };
     });
 
-    await page.screenshot({ path: resolve(outDir, vp.name), fullPage: true });
+    await page.screenshot({ path: resolve(outDir, vp.name), fullPage: true, timeout: 60000 });
     console.log(
       `${vp.name} (${vp.width}x${vp.height}) -> scrollWidth=${overflow.scrollWidth}/${overflow.clientWidth}, overflow=${overflow.overflow}, errors=${consoleErrors.length + pageErrors.length}, external=${externalUrls.length}`,
     );

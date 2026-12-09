@@ -1,5 +1,25 @@
 # Journal de recette — Mission Phyllium
 
+## Jalon 7B — Refonte photoréaliste PBR du Terrarium 3D & corrections UX/responsive
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Three.js 0.187.0 (`RoomEnvironment`), Vitest 5.1.2, Google Chrome (SwiftShader WebGL via Playwright).
+- **1. Corrections UX & camouflage :**
+  - Mode Révélation strictement désactivé par défaut (`revealMode = false`) à l’ouverture et en mode Défi pour préserver la recherche des 4 stades camouflés.
+  - En Mode Révélation ([`Terrarium3DCanvas.tsx`](src/features/terrarium/Terrarium3DCanvas.tsx)) : micro-point lumineux (`8 px`) centré sur l’insecte, relié par un fin filet (`12 px`) à une étiquette compacte déportée latéralement (à gauche si `screenX > 55 %`, à droite sinon), laissant chaque spécimen 100 % visible sans chevauchement.
+  - Suppression de l’ancien cylindre flottant : buse de brumisation métallique fixée directement sur le montant d’angle supérieur du cadre avec collier noir, 2 colliers passe-câble et fin tuyau d’alimentation longeant le montant jusqu’au socle.
+- **2. Rendu photoréaliste PBR temps réel ([`terrariumEngine.ts`](src/core/three/terrariumEngine.ts)) :**
+  - Éclairage IBL local via `RoomEnvironment` + `PMREMGenerator` (zéro requête externe) couplé à une lumière directionnelle chaude type fenêtre (`PCFSoftShadowMap`).
+  - Cage en verre réaliste : parois vitrées `MeshPhysicalMaterial` à reflets spéculaires naturels (`ior: 1.5`, `clearcoat: 1`), montants chanfreinés en aluminium anodisé noir + joints silicone noir, grille d’aération fine en maille métallique sur le dessus et socle posé sur un plateau en bois naturel.
+  - Substrat et végétation organiques : lit de mousse forestière et terreau avec `normalMap` et `roughnessMap` procédurales `512×512`, `68` éclats d’écorce en `InstancedMesh`, pot en terre cuite poreuse tourné (`LatheGeometry`) et bouquet de ronces nervurées (`512×512` albedo/normale/rugosité) à légère translucidité foliaire.
+  - Spécimens HD (`.glb` du Laboratoire) avec animation subtile de respiration, balancement mimétique, déplacement sur tiges et ponte ; brumisation avec micro-brume et `160` fines gouttelettes perlantes (`InstancedMesh`) sur les parois vitrées s’estompant progressivement.
+- **3. Optimisation responsive (Mobile / Tablette / PC) & contrôles qualité :**
+  - Plafonnement adaptatif : `devicePixelRatio ≤ 1.5` et `shadowMap 1024×1024` sur mobile (`< 768 px`), `DPR ≤ 2` et `shadowMap 2048×2048` sur tablette/PC ; contrôles tactiles 1 doigt / pincement avec inertie douce (`dampingFactor: 0.075`).
+  - `npm run lint && npm run typecheck` : **OK** (`0` erreur, `0` avertissement).
+  - `npm test` : **OK** — **13 fichiers / 56 tests réussis** (dont `audioCoverage.test.ts` à 100 % et `Terrarium.test.tsx` à `0` violation `axe-core`).
+  - `npm run build` : **OK** (`1,69 s`, zéro avertissement) — chunk lazy Three.js `GLTFLoader-i6S4x9lb.js` (`682.60 kB`), `Terrarium3DCanvas` (`39.96 kB`), PWA Workbox `precache 513 entries (19548.64 KiB)`.
+  - `npm run screenshots` (`docs/screenshots/jalon-7b/`) : **8/8 captures** (`overflow=false`, `errors=0`, `external=0`), inspectées visuellement (séparation nette des 4 étiquettes déportées, buse ancrée au montant, gouttelettes perlantes sur vitres, rendu mobile `360×800` et Mode Classe TNI).
+
 ## Jalon 7 — Terrarium 3D vivant (écosystème interactif complet)
 
 - **Date de vérification :** 9 décembre 2026
