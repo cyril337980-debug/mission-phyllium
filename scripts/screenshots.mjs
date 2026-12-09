@@ -5,105 +5,75 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(rootDir, 'docs/screenshots/jalon-6b');
+const outDir = resolve(rootDir, 'docs/screenshots/jalon-7');
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 const VIEWPORTS = [
   {
-    name: '01-labo-3d-dorsal-pc-1366x768.png',
+    name: '01-terrarium-3d-ensemble-pc-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelId: 'phyllium-femelle',
-    angleButton: 'Dessus',
-    expectedAngle: 'dorsal',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
+    cameraButton: 'Vue d’ensemble',
+    expectedCamera: 'overview',
   },
   {
-    name: '02-labo-3d-trois-quarts-pc-1366x768.png',
+    name: '02-terrarium-3d-branche-camouflage-pc-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelId: 'phyllium-femelle',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
+    cameraButton: 'Branche & camouflage',
+    expectedCamera: 'branch',
   },
   {
-    name: '03-labo-3d-profil-pc-1366x768.png',
+    name: '03-terrarium-3d-revelation-brume-pc-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelId: 'phyllium-femelle',
-    angleButton: 'Profil',
-    expectedAngle: 'profil',
-    selectSpotRegex: /Finesse foliaire de profil/i,
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
+    toggleReveal: true,
+    triggerMist: true,
   },
   {
-    name: '04-labo-3d-male-tablette-paysage-1020x768.png',
+    name: '04-terrarium-3d-defi-soigneur-tablette-1020x768.png',
     width: 1020,
     height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelButton: 'Mâle adulte',
-    modelId: 'phyllium-male',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
+    challengeMode: true,
+    toggleReveal: true,
   },
   {
-    name: '05-labo-3d-jeune-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelButton: 'Jeune (nymphe)',
-    modelId: 'phyllium-jeune',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
-  },
-  {
-    name: '06-labo-3d-oeuf-tablette-portrait-800x1024.png',
+    name: '05-terrarium-3d-oeufs-substrat-tablette-800x1024.png',
     width: 800,
     height: 1024,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelButton: 'Œuf',
-    modelId: 'phyllium-oeuf',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
+    cameraButton: 'Substrat & œufs',
+    expectedCamera: 'oeuf',
+    lifecycleButton: '1. Ponte',
   },
   {
-    name: '07-labo-3d-smartphone-360x800.png',
+    name: '06-terrarium-3d-smartphone-360x800.png',
     width: 360,
     height: 800,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelId: 'phyllium-femelle',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
   },
   {
-    name: '08-labo-3d-mode-classe-1366x768.png',
+    name: '07-terrarium-3d-mode-classe-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    waitWebGL: true,
-    modelId: 'phyllium-femelle',
-    angleButton: 'Trois-quarts',
-    expectedAngle: 'trois-quarts',
+    path: '/#/terrarium',
+    waitTerrariumWebGL: true,
     classMode: true,
+    toggleReveal: true,
   },
   {
-    name: '09-labo-loupe-2d-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux/g12-laboratoire',
-    switchTo2D: true,
-  },
-  {
-    name: '10-jeux-hub-pc-1366x768.png',
+    name: '08-jeux-hub-pc-1366x768.png',
     width: 1366,
     height: 768,
     path: '/#/jeux',
@@ -171,40 +141,47 @@ try {
       await page.waitForFunction(() => document.documentElement.dataset.classMode === 'true');
     }
 
-    if (vp.waitWebGL) {
-      const fallbackCount = await page.locator('[data-viewer-mode="fallback-2d"]').count();
+    if (vp.waitTerrariumWebGL) {
+      const fallbackCount = await page.locator('[data-terrarium-mode="fallback-2d"]').count();
       if (fallbackCount > 0) {
-        throw new Error(`${vp.name} : la visionneuse 3D est tombée en repli 2D (WebGL inactif).`);
+        throw new Error(`${vp.name} : le terrarium 3D est tombé en repli 2D (WebGL inactif).`);
       }
 
-      await page.waitForSelector('[data-viewer-mode="webgl"][data-viewer-ready="true"]', {
-        timeout: 15000,
+      await page.waitForSelector('[data-terrarium-mode="webgl"][data-terrarium-ready="true"]', {
+        timeout: 20000,
       });
 
-      if (vp.modelButton) {
-        await page.getByRole('button', { name: vp.modelButton, exact: true }).click();
-        await page.waitForSelector(
-          `[data-viewer-mode="webgl"][data-viewer-model="${vp.modelId}"][data-viewer-ready="true"]`,
-          { timeout: 15000 },
-        );
+      if (vp.challengeMode) {
+        await page.getByRole('button', { name: /Défi camouflage & Soigneur/i }).click();
       }
 
-      if (vp.angleButton) {
-        await page.getByRole('button', { name: vp.angleButton, exact: true }).click();
-        if (vp.expectedAngle) {
+      if (vp.cameraButton) {
+        await page.getByRole('button', { name: vp.cameraButton, exact: true }).click();
+        if (vp.expectedCamera) {
           await page.waitForSelector(
-            `[data-viewer-mode="webgl"][data-viewer-angle="${vp.expectedAngle}"]`,
+            `[data-terrarium-mode="webgl"][data-terrarium-camera="${vp.expectedCamera}"]`,
             { timeout: 5000 },
           );
         }
       }
 
-      if (vp.selectSpotRegex) {
-        await page.getByRole('button', { name: vp.selectSpotRegex }).first().click();
+      if (vp.lifecycleButton) {
+        await page.getByRole('button', { name: vp.lifecycleButton, exact: true }).click();
       }
 
-      // Laisse l'animation de caméra (~420 ms) + 2 frames WebGL se stabiliser complètement
-      await page.waitForTimeout(700);
+      if (vp.toggleReveal) {
+        await page.getByRole('button', { name: /Mode Camouflage \/ Révélation/i }).click();
+        await page.waitForSelector('[data-terrarium-mode="webgl"][data-terrarium-reveal="true"]', {
+          timeout: 5000,
+        });
+      }
+
+      if (vp.triggerMist) {
+        await page.getByRole('button', { name: /Brumiser les feuilles/i }).click();
+      }
+
+      // Laisse la caméra (~480 ms) + particules de brumisation se stabiliser
+      await page.waitForTimeout(750);
       await page.evaluate(
         () =>
           new Promise((resolveRaf) =>
@@ -213,13 +190,6 @@ try {
       );
     }
 
-    if (vp.switchTo2D) {
-      await page.getByRole('button', { name: /Loupe photo 2D/i }).click();
-      await page.getByRole('button', { name: '4×' }).click();
-      await page.getByRole('button', { name: /^2\. / }).first().click();
-    }
-
-    // Attend que toutes les images visibles soient complètement décodées
     await page.evaluate(async () => {
       const imgs = Array.from(document.querySelectorAll('img'));
       await Promise.all(
@@ -269,4 +239,4 @@ if (issues.length > 0) {
   console.error('Des problèmes ont été détectés:', JSON.stringify(issues, null, 2));
   process.exit(1);
 }
-console.log('Toutes les captures Jalon 6B (10 écrans, WebGL 3D multi-angles inclus) ont réussi sans erreur ni débordement.');
+console.log('Toutes les captures Jalon 7 (8 écrans, Terrarium 3D multi-angles & mode révélation inclus) ont réussi sans erreur ni débordement.');

@@ -7,6 +7,7 @@ import { GamesHubPage } from '@/features/games/GamesHubPage';
 import { HomePage } from '@/features/home/HomePage';
 import { MissionRunnerPage } from '@/features/missions/MissionRunnerPage';
 import { MissionsHubPage } from '@/features/missions/MissionsHubPage';
+import { TerrariumPage } from '@/features/terrarium/TerrariumPage';
 import { AppShell } from './shells/AppShell';
 
 export function App() {
@@ -18,6 +19,7 @@ export function App() {
         <Route path="/missions/:missionId" element={<MissionRunnerPage />} />
         <Route path="/jeux" element={<GamesHubPage />} />
         <Route path="/jeux/:gameId" element={<GameRunnerPage />} />
+        <Route path="/terrarium" element={<TerrariumPage />} />
         <Route path="/carnet" element={<NotebookFoundationPage />} />
         <Route
           path="/adultes"

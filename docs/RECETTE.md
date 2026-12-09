@@ -1,5 +1,25 @@
 # Journal de recette — Mission Phyllium
 
+## Jalon 7 — Terrarium 3D vivant (écosystème interactif complet)
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Three.js 0.187.0, Vitest 5.1.2, Google Chrome (SwiftShader WebGL via Playwright).
+- **1. Scène 3D écosystème (`TerrariumEngine` + `Terrarium3DCanvas` en *lazy-loading*) :**
+  - Vivarium vitré réaliste en bois naturel et verre (`ACESFilmicToneMapping`, éclairage local `PMREMGenerator` sans requête réseau externe, `PCFSoftShadowMap`, brume légère `FogExp2` réactive à l’hygrométrie, 4 parois vitrées `MeshPhysicalMaterial` à reflets subtils avec accès libre 360° + vue de dessus).
+  - Substrat organique fibre de coco & coussins de mousse 3D, pot d’hydratation en terre cuite, 4 rameaux arqués de ronce (*Rubus*) feuillus en 3D (folioles dentelées courbées à nervures procédurales et épines), buse de pulvérisation avec 120 gouttelettes d’eau 3D animées et rosée sur les feuilles.
+  - Intégration des **4 modèles `.glb` existants** (`phyllium-femelle.glb`, `phyllium-male.glb`, `phyllium-jeune.glb`, `phyllium-oeuf.glb`) avec comportements organiques (balancement mimétique de feuille dans le vent, grignotage périodique, déplacement lent du mâle et du jeune sur les tiges courbes, ponte d’œuf animée vers le substrat en phase `ponte`).
+  - **Bouton « Mode Camouflage / Révélation »** : camouflage naturel intact par défaut ; surbrillance douce dorée (`emissive` pulsant + anneau auréolé + pastilles projetées) activable à la demande pour aider les enfants à repérer les 4 stades cachés.
+- **2. Simulation écologique, soins & modes pédagogiques (`TerrariumPage` + `terrarium.ts` + `TerrariumFallback2D`) :**
+  - Paramètres vivants bienveillants (zéro mort, zéro punition, zéro chronomètre) : **hygrométrie** (pulvérisation de gouttelettes 3D), **feuillage frais de ronce** (renouvellement visuel des rameaux grignotés), **température** (plage douce 22–26 °C) et **cycle du vivant** en 4 étapes (`1. Ponte`, `2. Éclosion`, `3. Mues`, `4. Adultes`).
+  - **Mode Observation libre** (caméra orbitale 360°, 4 angles rapides, zoom macro, clic direct 3D ou puces d’accès rapide ouvrant la fiche naturaliste et la narration Vivienne) et **Mode Défi camouflage & Soigneur** (repérage des stades cachés + équilibre du terrarium avec feedback immédiat et indices doux).
+  - **Repli 2D photographique interactif** automatique (`TerrariumFallback2D.tsx`, zéro dessin SVG d’animal/plante) si WebGL est indisponible, et intégration dans [`App.tsx`](src/app/App.tsx) (`/terrarium`) et [`GamesHubPage.tsx`](src/features/games/GamesHubPage.tsx).
+- **3. Continuité audio 100 % MP3, PWA & captures multi-angles :**
+  - `npm run generate:audio` : **OK** — **`1 976` fichiers `.mp3`** (`136` générés pour le Terrarium 3D, `1 840` déjà à jour, total `42 597,5 Ko`, voix unique `fr-FR-VivienneMultilingualNeural` `mono-24khz-32k`).
+  - `npm run lint && npm run typecheck` : **OK** (`0` erreur, `0` avertissement).
+  - `npm test` : **OK** — **13 fichiers / 56 tests réussis** (incluant `audioCoverage.test.ts` à 100 % sur le Terrarium aux 4 niveaux, `Terrarium.test.tsx` couvrant le repli 2D, Camouflage/Révélation, soins, cycle, défi soigneur et `0` violation `axe-core`).
+  - `npm run build` : **OK** (`1,66 s`, zéro avertissement) — chunk Three.js lazy partagé `dist/assets/GLTFLoader-Bj5mC_8c.js` (`672.93 kB`, gzip `168.72 kB`), `Terrarium3DCanvas-PPD5CR11.js` (`30.76 kB`, gzip `10.82 kB`), `AnatomyViewer3DCanvas-BDtZMekQ.js` (`15.04 kB`), PWA Workbox `precache 513 entries (19528.94 KiB)` incluant les 4 `.glb` et `terrarium-intro-1..4.mp3`.
+  - `npm run screenshots` (`docs/screenshots/jalon-7/`) : **8/8 captures** sous WebGL SwiftShader (`01` vue d’ensemble PC, `02` gros plan branche & camouflage, `03` mode révélation + brumisation, `04` mode Défi soigneur tablette paysage, `05` ponte / substrat & œufs tablette portrait, `06` smartphone `360×800`, `07` Mode Classe TNI, `08` hub `/jeux`), **`overflow=false`, `errors=0`, `external=0`**, toutes inspectées visuellement.
+
 ## Jalon 6B — Pipeline 3D PBR & Visionneuse anatomique 3D (Laboratoire d'observation)
 
 - **Date de vérification :** 9 décembre 2026

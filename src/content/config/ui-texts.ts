@@ -93,7 +93,7 @@ export const HOME_TEXTS = {
       id: 'games',
       to: '/jeux',
       title: 'Jouer et apprendre',
-      badge: '12 mini-jeux actifs · Labo 3D & Terrarium 3D bientôt',
+      badge: '12 mini-jeux · Labo 3D & Terrarium 3D actifs',
       summary: {
         1: 'Des jeux calmes et un petit coin de nature.',
         2: 'Douze mini-jeux sans chrono et un terrarium virtuel à observer.',

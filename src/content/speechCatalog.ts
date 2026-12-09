@@ -25,6 +25,13 @@ import { GAMES_HUB_INTRO, HOME_TEXTS, MISSIONS_HUB_INTRO } from './config/ui-tex
 import { MODEL_REGISTRY, type ModelId } from './modelRegistry';
 import { PHYLLIUM_GAMES } from './modules/phyllium/games';
 import { PHYLLIUM_DISCOVERIES, PHYLLIUM_MISSIONS } from './modules/phyllium/missions';
+import {
+  TERRARIUM_CARE_SPEECH,
+  TERRARIUM_ENTITIES,
+  TERRARIUM_INTRO,
+  TERRARIUM_LIFECYCLE_PHASES,
+  TERRARIUM_MODE_LABELS,
+} from './modules/phyllium/terrarium';
 
 const ALL_LEVELS: readonly Level[] = [1, 2, 3, 4];
 
@@ -330,6 +337,32 @@ function buildSpeechCatalog() {
     registerLeveled(game.completionMessage, `game(${game.id}).completionMessage`);
     registerActivityPayload(game, `game(${game.id})`);
   }
+
+  // 6. Terrarium 3D vivant (Jalon 7)
+  registerLeveled(TERRARIUM_INTRO, 'terrarium.intro');
+  for (const [modeKey, modeDef] of Object.entries(TERRARIUM_MODE_LABELS)) {
+    registerLeveled(modeDef.instruction, `terrarium.mode(${modeKey}).instruction`);
+  }
+  for (const entity of TERRARIUM_ENTITIES) {
+    registerText(entity.name, `terrarium.entity(${entity.id}).name`);
+    registerLeveled(entity.behavior, `terrarium.entity(${entity.id}).behavior`);
+    registerLeveled(entity.fact, `terrarium.entity(${entity.id}).fact`);
+    registerLeveled(entity.camouflageHint, `terrarium.entity(${entity.id}).camouflageHint`);
+  }
+  for (const phase of TERRARIUM_LIFECYCLE_PHASES) {
+    registerText(phase.title, `terrarium.phase(${phase.id}).title`);
+    registerLeveled(phase.narration, `terrarium.phase(${phase.id}).narration`);
+  }
+  registerLeveled(TERRARIUM_CARE_SPEECH.mist, 'terrarium.care.mist');
+  registerLeveled(TERRARIUM_CARE_SPEECH.foliage, 'terrarium.care.foliage');
+  registerLeveled(TERRARIUM_CARE_SPEECH.temperatureIdeal, 'terrarium.care.temperatureIdeal');
+  registerLeveled(TERRARIUM_CARE_SPEECH.temperatureAdjust, 'terrarium.care.temperatureAdjust');
+  registerText(TERRARIUM_CARE_SPEECH.revealOn, 'terrarium.care.revealOn');
+  registerText(TERRARIUM_CARE_SPEECH.revealOff, 'terrarium.care.revealOff');
+  registerText(TERRARIUM_CARE_SPEECH.challengeFoundPrefix, 'terrarium.care.challengeFoundPrefix');
+  registerLeveled(TERRARIUM_CARE_SPEECH.challengeAllSpotted, 'terrarium.care.challengeAllSpotted');
+  registerLeveled(TERRARIUM_CARE_SPEECH.challengeComplete, 'terrarium.care.challengeComplete');
+  registerText(TERRARIUM_CARE_SPEECH.equilibriumReady, 'terrarium.care.equilibriumReady');
 
   return { entries, byNormalized };
 }

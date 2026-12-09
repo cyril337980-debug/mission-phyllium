@@ -3,7 +3,7 @@ import { resolveLevelAudioId } from '@/content/audioRegistry';
 import { LEVELS_BY_ID } from '@/content/config/levels';
 import { GAMES_HUB_INTRO } from '@/content/config/ui-texts';
 import type { MediaId } from '@/content/mediaRegistry';
-import { PHYLLIUM_GAMES, UPCOMING_3D_ROADMAP } from '@/content/modules/phyllium/games';
+import { PHYLLIUM_GAMES } from '@/content/modules/phyllium/games';
 import { pickForLevel } from '@/core/content/level';
 import { useAppStore } from '@/core/storage/appStore';
 import { Card } from '@/design-system/components/Card';
@@ -93,12 +93,12 @@ export function GamesHubPage() {
         })}
       </section>
 
-      {/* Visionneuse 3D PBR active (Jalon 6B) & futur Terrarium 3D (Jalon 7) */}
+      {/* Expériences 3D PBR actives : Visionneuse anatomique (Jalon 6B) & Terrarium vivant (Jalon 7) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card as="section" tone="sage" className="flex flex-col justify-between gap-3">
           <div className="space-y-2">
             <span className="inline-flex rounded-full bg-forest px-2.5 py-0.5 text-xs font-semibold text-paper">
-              Nouveau · Jalon 6B actif
+              Actif · Jalon 6B
             </span>
             <h2 className="font-display text-lg font-semibold text-forest-deep">
               Visionneuse anatomique 3D PBR (360°)
@@ -116,18 +116,27 @@ export function GamesHubPage() {
           </Link>
         </Card>
 
-        {UPCOMING_3D_ROADMAP.map((item) => (
-          <Card key={item.id} as="section" tone="paper" className="space-y-2.5">
-            <span className="inline-flex rounded-full bg-beige px-2.5 py-0.5 text-xs font-semibold text-earth-ink border border-border-warm">
-              {item.badge}
+        <Card as="section" tone="sage" className="flex flex-col justify-between gap-3">
+          <div className="space-y-2">
+            <span className="inline-flex rounded-full bg-forest px-2.5 py-0.5 text-xs font-semibold text-paper">
+              Nouveau · Jalon 7 actif
             </span>
-            <h2 className="font-display text-lg font-semibold text-forest">{item.title}</h2>
-            <p className="text-sm text-forest-deep/90 leading-relaxed">{item.note}</p>
-            <p className="text-xs text-earth-ink">
-              Fonctionnement 100 % hors-ligne et sans aucune mécanique punitive.
+            <h2 className="font-display text-lg font-semibold text-forest-deep">
+              Terrarium 3D vivant (écosystème interactif)
+            </h2>
+            <p className="text-sm text-forest-deep/90 leading-relaxed">
+              Explore un vivarium en verre et bois à 360°, retrouve les 4 stades camouflés dans les
+              ronces, brumise les feuilles et accompagne le cycle du vivant sans aucune mécanique
+              punitive.
             </p>
-          </Card>
-        ))}
+          </div>
+          <Link
+            to="/terrarium"
+            className="inline-flex min-h-[var(--target-min)] items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-paper hover:bg-forest-deep transition-colors shadow-sm"
+          >
+            Ouvrir le Terrarium 3D →
+          </Link>
+        </Card>
       </div>
     </div>
   );

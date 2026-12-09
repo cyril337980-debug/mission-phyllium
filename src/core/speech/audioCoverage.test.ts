@@ -18,6 +18,13 @@ import { MODEL_REGISTRY, type ModelId } from '@/content/modelRegistry';
 import { PHYLLIUM_GAMES } from '@/content/modules/phyllium/games';
 import { PHYLLIUM_DISCOVERIES, PHYLLIUM_MISSIONS } from '@/content/modules/phyllium/missions';
 import {
+  TERRARIUM_CARE_SPEECH,
+  TERRARIUM_ENTITIES,
+  TERRARIUM_INTRO,
+  TERRARIUM_LIFECYCLE_PHASES,
+  TERRARIUM_MODE_LABELS,
+} from '@/content/modules/phyllium/terrarium';
+import {
   ALL_SPEECH_CLIPS,
   SPEECH_TEXT_TO_FILE,
   resolveAudioFile,
@@ -277,6 +284,59 @@ describe('Couverture audio MP3 100 % (zéro bascule robotique)', () => {
         }
       }
     }
+
+    // Terrarium 3D vivant (Jalon 7) sur les 4 niveaux
+    for (const lvl of ALL_LEVELS) {
+      assertTextCovered(
+        pickForLevel(TERRARIUM_INTRO, lvl),
+        `terrarium-intro-L${lvl}`,
+        resolveLevelAudioId('terrarium-intro', lvl),
+      );
+      for (const [mKey, mDef] of Object.entries(TERRARIUM_MODE_LABELS)) {
+        assertTextCovered(pickForLevel(mDef.instruction, lvl), `terrarium-mode-${mKey}-L${lvl}`);
+      }
+      for (const entity of TERRARIUM_ENTITIES) {
+        assertSegmentsCovered(
+          [entity.name, pickForLevel(entity.behavior, lvl), pickForLevel(entity.fact, lvl)],
+          `terrarium-entity-${entity.id}-L${lvl}`,
+        );
+        assertTextCovered(
+          pickForLevel(entity.camouflageHint, lvl),
+          `terrarium-hint-${entity.id}-L${lvl}`,
+        );
+      }
+      for (const phase of TERRARIUM_LIFECYCLE_PHASES) {
+        assertSegmentsCovered(
+          [phase.title, pickForLevel(phase.narration, lvl)],
+          `terrarium-phase-${phase.id}-L${lvl}`,
+        );
+      }
+      assertTextCovered(pickForLevel(TERRARIUM_CARE_SPEECH.mist, lvl), `terrarium-mist-L${lvl}`);
+      assertTextCovered(
+        pickForLevel(TERRARIUM_CARE_SPEECH.foliage, lvl),
+        `terrarium-foliage-L${lvl}`,
+      );
+      assertTextCovered(
+        pickForLevel(TERRARIUM_CARE_SPEECH.temperatureIdeal, lvl),
+        `terrarium-temp-ok-L${lvl}`,
+      );
+      assertTextCovered(
+        pickForLevel(TERRARIUM_CARE_SPEECH.temperatureAdjust, lvl),
+        `terrarium-temp-adj-L${lvl}`,
+      );
+      assertTextCovered(
+        pickForLevel(TERRARIUM_CARE_SPEECH.challengeAllSpotted, lvl),
+        `terrarium-spotted-L${lvl}`,
+      );
+      assertTextCovered(
+        pickForLevel(TERRARIUM_CARE_SPEECH.challengeComplete, lvl),
+        `terrarium-done-L${lvl}`,
+      );
+    }
+    assertTextCovered(TERRARIUM_CARE_SPEECH.revealOn, 'terrarium-reveal-on');
+    assertTextCovered(TERRARIUM_CARE_SPEECH.revealOff, 'terrarium-reveal-off');
+    assertTextCovered(TERRARIUM_CARE_SPEECH.challengeFoundPrefix, 'terrarium-found-prefix');
+    assertTextCovered(TERRARIUM_CARE_SPEECH.equilibriumReady, 'terrarium-equilibrium-ready');
 
     // Tous les audioId déclarés sont présents et normalisés
     for (const [id, entry] of Object.entries(AUDIO_REGISTRY)) {

@@ -2168,6 +2168,26 @@ export const AUDIO_REGISTRY = defineAudioRegistry({
     speaker: 'mimo',
     text: 'Bonjour ! Je suis Mimo le phasme feuille. Observons doucement les feuilles ensemble.',
   },
+  'terrarium-intro-1': {
+    file: 'terrarium-intro-1.mp3',
+    speaker: 'narrateur',
+    text: 'Bienvenue dans le terrarium vivant ! Regarde les feuilles de ronce : des phasmes feuilles s’y cachent doucement.',
+  },
+  'terrarium-intro-2': {
+    file: 'terrarium-intro-2.mp3',
+    speaker: 'narrateur',
+    text: 'Explore ce terrarium en 3D à 360 degrés : observe les quatre stades du phasme feuille, brumise les feuilles et veille sur son équilibre.',
+  },
+  'terrarium-intro-3': {
+    file: 'terrarium-intro-3.mp3',
+    speaker: 'narrateur',
+    text: 'Observe un écosystème vivant en 3D : les feuilles de ronce, l’humidité douce et les quatre stades de vie de Phyllium philippinicum.',
+  },
+  'terrarium-intro-4': {
+    file: 'terrarium-intro-4.mp3',
+    speaker: 'narrateur',
+    text: 'Étudie en 3D le micro-habitat de Phyllium philippinicum : homotypie dans les ronces, hygrométrie tropicale, alimentation phytophage et cycle hémimétabole.',
+  },
 });
 
 export type AudioId = keyof typeof AUDIO_REGISTRY;
