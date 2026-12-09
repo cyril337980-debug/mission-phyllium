@@ -1,0 +1,55 @@
+@page {
+  size: A4 portrait;
+  margin: 16mm;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #1A2B21 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  .no-print,
+  nav,
+  aside,
+  header.app-header,
+  footer.app-footer {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .print-keep {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 9pt;
+    color: #4A554E;
+  }
+}

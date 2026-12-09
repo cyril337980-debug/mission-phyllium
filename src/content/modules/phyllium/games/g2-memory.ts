@@ -1,0 +1,200 @@
+import { defineGame } from '@/core/content/define';
+
+export const GAME_2 = defineGame({
+  id: 'g2-memory',
+  number: 2,
+  title: 'Memory naturaliste',
+  mediaId: 'phyllium-jeune',
+  introAudioId: 'g2-intro',
+  completionAudioId: 'g2-done',
+  shortGoal: {
+    1: 'Retrouve les 4 paires de belles photos de nature.',
+    2: 'Associe 6 paires de photographies naturalistes.',
+    3: 'Retrouve 8 paires tirées au sort et lis chaque fiche.',
+    4: 'Relève le défi des 10 paires naturalistes parmi 14 photos.',
+  },
+  intro: {
+    1: 'Retourne deux cartes pour trouver celles qui montrent la même image de nature !',
+    2: 'Exerce ta mémoire avec de vraies photographies de phasmes, de plantes et d’insectes !',
+    3: 'À chaque partie, de nouvelles paires sont tirées au sort dans l’herbier photographique.',
+    4: 'Associe chaque couple photographique sans limite de temps et découvre une anecdote scientifique à chaque paire.',
+  },
+  completionMessage: {
+    1: 'Bravo ! Tu as retrouvé toutes les paires de photos !',
+    2: 'Magnifique mémoire ! Essaie un nouveau tirage pour voir d’autres photographies.',
+    3: 'Toutes les paires sont réunies ! Tu reconnais maintenant bien des espèces et plantes.',
+    4: 'Bravo jeune entomologiste ! Relance un nouveau tirage parmi les 14 planches de la banque.',
+  },
+  engine: 'memory',
+  config: {
+    instructionAudioId: 'g2-memory-instruction',
+    instruction: {
+      1: 'Touche deux cartes pour les retourner et trouver celles qui vont par deux.',
+      2: 'Trouve les paires de photos identiques : zéro chrono, prends ton temps !',
+      3: 'Retourne deux cartes : si ce sont les mêmes photos, tu découvres une anecdote naturaliste.',
+      4: 'Apparie chaque duo photographique à la souris, au doigt ou au clavier (flèches ← / →).',
+    },
+    items: [
+      {
+        id: 'femelle',
+        label: 'Femelle adulte',
+        mediaId: 'phyllium-reference',
+        fact: {
+          1: 'La femelle du phasme feuille ressemble à une belle feuille verte.',
+          2: 'La femelle adulte de Phyllium philippinicum a un corps très large et ne vole pas.',
+          3: 'Les taches brunes sur son corps imitent parfois les petites marques d’une vraie feuille.',
+          4: 'Femelle adulte (Phyllium philippinicum) : abdomen aplati dorso-ventralement et élytres nervurés.',
+        },
+      },
+      {
+        id: 'male',
+        label: 'Mâle adulte',
+        mediaId: 'phyllium-male',
+        fact: {
+          1: 'Le mâle est plus mince et porte deux longues antennes !',
+          2: 'Le mâle a de longues antennes et de vraies ailes transparentes pour voler.',
+          3: 'Plus fin que la femelle, le mâle vole légèrement d’une branche à l’autre.',
+          4: 'Dimorphisme sexuel chez Phyllium philippinicum : mâle élancé à longues antennes et ailes postérieures fonctionnelles.',
+        },
+      },
+      {
+        id: 'oeuf',
+        label: 'Œuf-graine',
+        mediaId: 'phyllium-oeuf',
+        fact: {
+          1: 'L’œuf tout brun ressemble à une petite graine de plante.',
+          2: 'La femelle pond des œufs bruns avec un petit couvercle au sommet.',
+          3: 'Sa forme de graine camoufle l’œuf dans la litière avant même l’éclosion.',
+          4: 'Capsule ovulaire à crêtes et opercule apical assurant un mimétisme de graine végétale.',
+        },
+      },
+      {
+        id: 'eclosion',
+        label: 'Éclosion',
+        mediaId: 'phyllium-eclosion',
+        fact: {
+          1: 'Un tout petit phasme sort de l’œuf et grimpe sur les feuilles.',
+          2: 'À sa naissance, le jeune phasme est tout petit et brun-rouge.',
+          3: 'Dès l’éclosion, la jeune larve gagne les rameaux pour trouver ses premières feuilles tendres.',
+          4: 'Stade L1 actif dès l’ouverture de l’opercule, montant vers le feuillage nourricier.',
+        },
+      },
+      {
+        id: 'jeune',
+        label: 'Jeune phasme',
+        mediaId: 'phyllium-jeune',
+        fact: {
+          1: 'Le jeune phasme devient tout vert comme une jeune feuille.',
+          2: 'En mangeant des feuilles, il grandit vite mais n’a pas encore d’ailes.',
+          3: 'Le juvénile ressemble déjà à l’adulte sans avoir besoin de passer par une chrysalide.',
+          4: 'Nymphe herbivore verte : développement hémimétabole sans métamorphose complète.',
+        },
+      },
+      {
+        id: 'mue',
+        label: 'La mue',
+        mediaId: 'phyllium-mue',
+        fact: {
+          1: 'Pour grandir, le phasme enlève son ancienne peau trop petite.',
+          2: 'La carapace vide laissée accrochée à la branche s’appelle la mue.',
+          3: 'L’insecte se suspend la tête en bas pour s’extraire doucement de son ancien exosquelette.',
+          4: 'Exuviation : la cuticule rigide abandonnée forme l’exuvie tandis que la nouvelle cuticule durcit.',
+        },
+      },
+      {
+        id: 'ronce',
+        label: 'Rameau de ronce',
+        mediaId: 'rameau-ronce',
+        fact: {
+          1: 'Les feuilles vertes de ronce sont un repas apprécié.',
+          2: 'La ronce reste verte même en hiver pour nourrir certains phasmes.',
+          3: 'Ronce et chêne nourrissent Phyllium philippinicum en élevage, selon les espèces.',
+          4: 'Rubus fruticosus : plante nourricière fréquente en captivité pour plusieurs espèces de Phylliidae.',
+        },
+      },
+      {
+        id: 'chene',
+        label: 'Feuilles de chêne',
+        mediaId: 'rameau-chene',
+        fact: {
+          1: 'Les jeunes feuilles vertes de chêne plaisent beaucoup aux phasmes.',
+          2: 'Les phasmes d’élevage aiment les feuilles tendres de chêne au printemps.',
+          3: 'Chaque espèce de phasme a ses propres plantes adaptées dans son milieu.',
+          4: 'Quercus robur fournit au printemps un feuillage lobé apprécié en élevage pédagogique.',
+        },
+      },
+      {
+        id: 'goyavier',
+        label: 'Feuilles de goyavier',
+        mediaId: 'plante-goyavier',
+        fact: {
+          1: 'Dans les pays chauds, les feuilles de goyavier abritent des phasmes.',
+          2: 'Regarde les grandes nervures vertes du goyavier : elles rappellent le phasme !',
+          3: 'Dans les régions tropicales, les feuilles de goyavier nourrissent des phasmes feuilles.',
+          4: 'Psidium guajava est une plante hôte tropicale naturelle pour plusieurs espèces de Phylliidae.',
+        },
+      },
+      {
+        id: 'papillon',
+        label: 'Papillon Machaon',
+        mediaId: 'animal-papillon',
+        fact: {
+          1: 'Le papillon a 6 pattes comme le phasme : c’est un insecte !',
+          2: 'Avec ses 6 pattes, 2 antennes et 4 ailes colorées, le papillon est un insecte.',
+          3: 'Contrairement au phasme, la chenille du papillon fait une chrysalide.',
+          4: 'Papilio machaon (Lepidoptera) : insecte à métamorphose complète, 6 pattes et 2 antennes.',
+        },
+      },
+      {
+        id: 'fourmi',
+        label: 'Fourmi rousse',
+        mediaId: 'animal-fourmi',
+        fact: {
+          1: 'La fourmi a 6 pattes et 2 antennes sur sa tête.',
+          2: 'On voit bien les 3 parties du corps de la fourmi : tête, thorax, abdomen.',
+          3: 'La fourmi vit en colonie ; c’est un insecte de l’ordre des hyménoptères.',
+          4: 'Formica rufa montre très nettement ses 3 tagmes et ses antennes coudées d’insecte.',
+        },
+      },
+      {
+        id: 'coccinelle',
+        label: 'Coccinelle',
+        mediaId: 'animal-coccinelle',
+        fact: {
+          1: 'La coccinelle a 6 petites pattes et aide beaucoup le jardin.',
+          2: 'Sous sa carapace rouge à points noirs se cachent deux ailes fines !',
+          3: 'La coccinelle est un insecte (coléoptère) qui mange les pucerons.',
+          4: 'Coccinella septempunctata protège ses ailes membraneuses sous deux élytres rigides.',
+        },
+      },
+      {
+        id: 'abeille',
+        label: 'Abeille',
+        mediaId: 'animal-abeille',
+        fact: {
+          1: 'L’abeille butine les fleurs avec ses 6 pattes et ses 2 antennes.',
+          2: 'En transportant le pollen de fleur en fleur, l’abeille est très utile.',
+          3: 'Avec ses 6 pattes, 2 antennes et 3 parties du corps, l’abeille est un insecte pollinisateur.',
+          4: 'Apis mellifera est un hyménoptère pollinisateur indispensable à la reproduction de nombreuses plantes.',
+        },
+      },
+      {
+        id: 'libellule',
+        label: 'Libellule',
+        mediaId: 'animal-libellule',
+        fact: {
+          1: 'La libellule vole très vite au-dessus de l’eau grâce à ses 4 grandes ailes.',
+          2: 'Observe ses 6 pattes devant et ses deux très grands yeux !',
+          3: 'La libellule est un insecte dont la larve vit d’abord dans l’eau.',
+          4: 'Sympetrum striolatum (Odonata) possède 6 pattes, de très courtes antennes et 4 ailes nervurées.',
+        },
+      },
+    ],
+    perLevel: {
+      1: { pairCount: 4 },
+      2: { pairCount: 6 },
+      3: { pairCount: 8 },
+      4: { pairCount: 10 },
+    },
+  },
+});

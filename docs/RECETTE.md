@@ -1,0 +1,183 @@
+# Journal de recette — Mission Phyllium
+
+## Passe corrective audio 100 % MP3 (voix unique Vivienne, avant Jalon 6B)
+
+- **Date de vérification :** 9 décembre 2026
+- **Périmètre :** Audit exhaustif et couverture MP3 à 100 % avec voix neurale française unique (`fr-FR-VivienneMultilingualNeural`, rythme `-4%`, compression mono 24 kHz 32 kbps via `lame`) pour l'accueil, Mimo, les hubs, les 8 missions, les 12 mini-jeux, les moteurs d'activités et le Carnet sur les 4 niveaux d'âge (Jalon 6B / 3D non commencé).
+- **Architecture & lecture séquentielle :**
+  - Catalogue central dédupliqué (`src/content/speechCatalog.ts`, `src/core/speech/normalizeSpeechText.ts`, `src/content/config/engine-speech.ts`) : **1 747 fichiers MP3** uniques (427 fichiers nommés dans `audioRegistry.ts` + clips dédupliqués `clip-*.mp3`, total **37 533,6 Ko**).
+  - File de lecture séquentielle (`playAudioQueue` / `segments`) dans `src/core/speech/speechService.ts`, `src/core/speech/useSpeech.ts` et `src/design-system/components/ListenButton.tsx`, avec migration de 19 pages et moteurs d'activités vers `segments` (suppression de la concaténation dynamique et désactivation de la bascule silencieuse vers la synthèse navigateur sur les contenus).
+- **PWA & mode hors-ligne :**
+  - Précache Workbox optimisé à **496 entrées (`17380.15 KiB`)** incluant les 427 fichiers audio nommés (zéro doublon), cache `CacheFirst` (`mission-phyllium-audio-clips-v1`) pour `clip-*.mp3` dans `vite.config.ts` et bouton optionnel de préchargement hors-ligne dans `SettingsDialog.tsx` (`src/core/speech/offlineAudioCache.ts`).
+- **Garde-fou & vérifications :**
+  - `npm run generate:audio` (idempotent : `1747` fichiers, `0 générés`, `1747 déjà à jour`)
+  - `npm run lint` et `npx tsc -b` : 0 erreur
+  - `npm test` : **12 fichiers / 53 tests réussis** (incluant `src/core/speech/audioCoverage.test.ts` et `src/core/speech/speechService.test.ts`)
+  - `npm run build` : bundle `dist/assets/index-Bkmbk2MA.js` (`793.04 kB`) et `dist/assets/index-DboCtvDY.css` (`53.31 kB`)
+
+## Jalon 6A — Mini-jeux 7 à 12 (bibliothèque complète 12/12)
+
+- **Date de vérification :** 9 décembre 2026
+- **Périmètre :** Mini-jeux 7 à 12 uniquement (`g7` à `g12`), 100 % photographies `.webp` locales (zéro dessin SVG d’animal ou de plante) et zéro implémentation 3D (réservée au Jalon 6B).
+- **Contenus & moteurs livrés (`/jeux` & `/jeux/:gameId`) :**
+  - `7. Qui suis-je ?` (`g7-qui-suis-je.ts`, nouveau moteur [`RiddleActivity`](src/features/activities/RiddleActivity.tsx)) : 10 animaux documentés par vraies photographies, 3 indices progressifs adaptés par niveau, zéro pénalité.
+  - `8. Le bon repas` (`g8-bon-repas.ts`, [`ChoiceActivity`](src/features/activities/ChoiceActivity.tsx) enrichi avec `shuffleRounds` / `sampleRoundCount?.[level]`) : végétaux comestibles vs pièges non comestibles sur photographies réelles.
+  - `9. Les différences` (`g9-differences.ts`, [`CompareActivity`](src/features/activities/CompareActivity.tsx) enrichi avec `seed` / `shuffleChallenges`) : comparaison photographique mâle vs femelle (*Phyllium philippinicum*) tirée aléatoirement.
+  - `10. Vrai ou faux` (`g10-vrai-faux.ts`, nouveau moteur [`TrueFalseActivity`](src/features/activities/TrueFalseActivity.tsx)) : 14 affirmations scientifiques équilibrées Vrai/Faux, flèches clavier `←`/`→`, explications détaillées par niveau.
+  - `11. L’intrus` (`g11-intrus.ts`, nouveau moteur [`OddOneOutActivity`](src/features/activities/OddOneOutActivity.tsx)) : 8 séries photographiques comparatives (insectes, régimes, camouflages, familles), indice doux au 2e essai.
+  - `12. Laboratoire d’observation` (`g12-laboratoire.ts`, nouveau moteur [`MagnifierLabActivity`](src/features/activities/MagnifierLabActivity.tsx)) : loupe optique circulaire proportionnelle + vue agrandie en direct (`2×`, `3×`, `4×`) souris/tactile/clavier sur 4 planches HD (femelle dorsale, portrait macro, mâle ailé, œufs) et 13 points cliquables sonorisés.
+  - Mise à jour du hub [`GamesHubPage.tsx`](src/features/games/GamesHubPage.tsx) (`12/12 jeux ouverts`, cartes `UPCOMING_3D_ROADMAP` pour le Jalon 6B et le Jalon 7) et des textes [`ui-texts.ts`](src/content/config/ui-texts.ts).
+- **Audio & médias hors-ligne :**
+  - `npm run generate:audio` : **427 fichiers `.mp3`** (`132` générés pour `games-intro` et `g7..g12`, `295` déjà à jour ; `0` généré à la 2e passe idempotente), total **`15612.9 Ko`**.
+  - **41 photographies `.webp` locales** vérifiées et créditées dans `/adultes`.
+- **Contrôles exécutés et résultats :**
+  - `npm run lint && npx tsc -b` : **succès** (`0` erreur ESLint / TypeScript strict).
+  - `npm test` : **11 fichiers de tests, 48 tests passés (`26.96s`)**, incluant [`validate.test.ts`](src/core/content/validate.test.ts) (41 photos + 427 MP3 sur disque, 12 mini-jeux validés) et [`Games.test.tsx`](src/features/games/Games.test.tsx) (9 tests dont `0` violation `axe-core` sur `/jeux` et les 12 routes `g1..g12` + tests unitaires des 4 nouveaux moteurs).
+  - `npm run build` : **succès (`1.18s`)**, bundle principal `dist/assets/index-lTgaY3qj.js` (`777.08 kB`, gzip `215.67 kB`), PWA Workbox `precache 966 entries (22486.65 KiB)`.
+  - `npm run screenshots` (`docs/screenshots/jalon-6a/`) : **8/8 captures** (`1366x768`, `1920x1080`, `1020x768`, `800x1024`, `360x800`, Mode Classe TNI) avec **`overflow=false`, `errors=0`, `external=0`** et centrage optique exact de la loupe et du « Gros plan en direct » vérifié visuellement sur les 8 PNG.
+
+## Passe de refonte photoréaliste (post-Jalon 5)
+
+- **Date de vérification :** 9 décembre 2026
+- **Objectif :** Suppression de 100 % des dessins vectoriels d’insectes et de plantes de l’interface interactive enfant (accueil, Mimo et emblème, Mission 1, Mission 3, Mission 6, Mini-jeu 1, Mini-jeu 4, dos de cartes Memory), remplacement par de vraies photographies HD libres de droits et détourage studio sans halo.
+- **Pipeline & médias (`scripts/prepare-photoreal.py`, `scripts/fetch-photos.mjs`, `npm run generate:photos`) :**
+  - Détourage studio topologique par composantes connexes et décontamination RGB radiale produisant 3 sprites RGBA transparents sans halo (`phyllium-sprite-femelle.webp` `52.9 Ko`, `phyllium-sprite-male.webp` `31.1 Ko`, `phyllium-sprite-jeune.webp` `47.3 Ko`), la planche dorsale `phyllium-anatomie-dorsale.webp` (`40.1 Ko`), le portrait macro `mimo-portrait.webp` (`37.6 Ko`) et 4 décors de feuillage `1280×720` (`scene-ronce.webp`, `scene-chene.webp`, `scene-canopee.webp`, `scene-lisiere.webp`).
+  - Total dans [`mediaRegistry.ts`](src/content/mediaRegistry.ts) : **41 photographies `.webp` locales** avec métadonnées complètes (`CC0` / `CC BY` / `CC BY-SA` / `Domaine public`) et crédits automatiques dans `/adultes`, plus **299 fichiers `.mp3`** en local.
+- **Refonte applicative :**
+  - Accueil (`HomeCanopyScene.tsx`), camouflage (`HiddenObjectActivity.tsx`, `m1.ts`, `g1-cherche-trouve.ts`, `CamouflageExplorer.tsx`, `ChoiceActivity.tsx`), Mimo & emblème (`MimoIllustration.tsx`, `DesktopShell.tsx`, `TabletShell.tsx`, `MobileShell.tsx`), dos de cartes Memory (`MemoryActivity.tsx`), planche anatomique dorsale (`PhylliumAnatomyDiagram.tsx` : vraie photo macro + fines lignes de rappel SVG transparentes calibrées), suppression de `PhylliumSilhouetteSvg.tsx` et ajout de la règle stricte dans `SPECIFICATIONS.md`.
+- **Contrôles exécutés et résultats :**
+  - `npm run lint && npx tsc -b` : **succès** (`0` erreur ESLint / TypeScript).
+  - `npm test` : **11 fichiers de tests, 44 tests passés (`26.49s`)**, incluant `MediaFrame.test.tsx`, `validate.test.ts` (`41` photos) et 0 violation `axe-core`.
+  - `npm run build` : **succès (`1.18s`)**, bundle principal `dist/assets/index-DNPM-tlw.js` (`667.25 kB`, gzip `186.10 kB`), PWA Workbox `precache 710 entries (18172.92 KiB)`.
+  - `npm run screenshots` (`docs/screenshots/refonte-photorealiste/`) : **8/8 captures** (`overflow=false`, `errors=0`, `external=0`) inspectées visuellement via `view_file` (zéro halo, calibration précise sur la femelle dorsale, lisibilité `360x800` à `1920x1080` et Mode Classe TNI).
+
+## Jalon 5 — Bibliothèque de jeux, Mini-jeux 1 à 6 & Cadrage 3D photoréaliste
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Vitest 5.1.2, Google Chrome 158 (via Playwright).
+- **Cadrage 3D photoréaliste automatisé :** mise à jour de `SPECIFICATIONS.md` et `plan_architecture.md` pour `npm run generate:models` (pipeline local Node/Python extrayant des `.webp` les masques alpha, `normalMap`, `bumpMap`/`displacementMap`, `roughnessMap` et modèles `.glb` + `modelRegistry.ts`), rendu Three.js PBR (`ACESFilmicToneMapping`, `MeshPhysicalMaterial`, `PMREMGenerator` local, `PCFSoftShadowMap`, `GLTFLoader`/`DRACOLoader` offline lazy-loadés, repli 2D) pour les Jalons 6 et 7.
+- **Médias libres & Voix MP3 naturelles :**
+  - `node scripts/fetch-photos.mjs --only-missing` : 4 nouvelles photographies animales libres téléchargées et vérifiées visuellement (*Apis mellifera*, *Sympetrum striolatum*, *Armadillidium vulgare*, *Lumbricus terrestris*), portant la bibliothèque à **32 photographies `.webp` locales (`4706.2 Ko`)**, toutes créditées automatiquement dans `/adultes`.
+  - `npm run generate:audio` : **299 fichiers `.mp3` au total (`11408.5 Ko`)**, dont `62` générés pour `/jeux` et les mini-jeux `g1` à `g6` (`0` à la 2e passe idempotente).
+- **Contenus & moteurs livrés (`/jeux` & `/jeux/:gameId`) :**
+  - Jeux actifs : `1. Cherche et trouve`, `2. Memory naturaliste` (`MemoryActivity`), `3. Puzzle du phasme feuille` (`PuzzleActivity`), `4. Anatomie à placer`, `5. Jeu des six pattes` (`SortingActivity` à tirage équilibré), `6. Cycle de vie dans l’ordre`.
+  - Adaptation réelle aux 4 niveaux d’âge, bouton *Nouveau tirage* sans chronomètre ni pénalité, conservation d’état au redimensionnement, alternative clic/tap/clavier au glisser-déposer, et suivi non compétitif dans `/carnet`.
+- **Contrôles exécutés et résultats :**
+  - `npm run lint && npx tsc -b` : **succès** (`0` erreur ESLint / TypeScript strict).
+  - `npm test` : **11 fichiers de tests, 43 tests passés (`24.77s`)**, incluant `Games.test.tsx` (`0` violation `axe-core` sur `/jeux` et `g1..g6`).
+  - `npm run build` : **succès (`1.22s`)**, bundle principal `dist/assets/index-CEtpKhxH.js` (`678.80 kB`, gzip `189.46 kB`), PWA Workbox `precache 692 entries (17405.50 KiB)`.
+  - `npm run screenshots` (`docs/screenshots/jalon-5/`) : **7/7 captures** (`1366x768`, `1920x1080`, `800x1024`, `1020x768`, `360x800`, Mode Classe TNI, `/adultes` 32 crédits) avec **`overflow=false`, `errors=0`, `external=0`** et alignement pixel exact du puzzle vérifié visuellement.
+
+## Jalon 4 — Missions 5 à 8 (alimentation, camouflage, mâle/femelle & protection des insectes)
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Vitest 5.1.2, Google Chrome 158 (via Playwright).
+
+### 1. Livrables du Jalon 4
+
+- **Missions 5 à 8 actives & adaptatives (4 niveaux d’âge, 8 missions au total) :**
+  - **Mission 5 — Que mange le phasme ?** ([m5.ts](file:///home/antigravity/mission-phyllium/src/content/modules/phyllium/missions/m5.ts), moteur `ChoiceActivity`) : végétaux adaptés (ronce, chêne, framboisier, goyavier), notion d’herbivore / phytophage et précision que la ronce/chêne illustrent certaines espèces en captivité (l’alimentation dépend de chaque espèce).
+  - **Mission 6 — Le champion du camouflage** ([m6.ts](file:///home/antigravity/mission-phyllium/src/content/modules/phyllium/missions/m6.ts), `CamouflageExplorer` + `ChoiceActivity` avec silhouette superposée) : forme aplatie, couleur verte, nervures, démonstration interactive du balancement mimant le vent, et cachettes multi-environnements réels.
+  - **Mission 7 — Mâle ou femelle ?** ([m7.ts](file:///home/antigravity/mission-phyllium/src/content/modules/phyllium/missions/m7.ts), `SexComparisonExplorer` + `CompareActivity`) : comparaison photographique réaliste de *Phyllium philippinicum* sur la silhouette, la taille, les antennes et les ailes (sans mesure non sourcée, avec rappel explicite de variabilité selon les espèces).
+  - **Mission 8 — Je protège les insectes** ([m8.ts](file:///home/antigravity/mission-phyllium/src/content/modules/phyllium/missions/m8.ts), moteur `ScenarioActivity`) : 6 situations concrètes (observer calmement, accord d’un adulte + main plate, ne pas tirer pattes/ailes ni déranger les mues, préserver les habitats sans pesticides, ne jamais relâcher des phasmes d’élevage dans la nature, respecter même ceux qui impressionnent).
+- **13 nouvelles photographies libres hors-ligne** (total **28 `.webp` = 4334,2 Ko**, `public/media/photos/`), sourcées sur Wikimedia Commons (`Domaine public`, `CC0`, `CC BY`, `CC BY-SA`), inspectées visuellement, enregistrées dans `src/content/mediaRegistry.ts` et listées automatiquement dans `/adultes` (**« Crédits photographiques et licences »**).
+- **239 voix MP3 naturelles en français** (`public/media/audio/*.mp3`, **9370,3 Ko** au total), générées via `npm run generate:audio` (`edge-tts` : `fr-FR-VivienneMultilingualNeural` / `fr-FR-DeniseNeural`, `--rate=-4%`) ; `resolveLevelAudioId` aligné sur le repli de `pickForLevel`.
+- **Carnet de naturaliste** : 8 fiches de découvertes scientifiques enregistrées dans `localStorage` et consultables dans `/carnet`.
+
+### 2. Contrôles qualité exécutés
+
+| Contrôle | Commande | Résultat |
+| :--- | :--- | :--- |
+| Génération vocale (cache incrémental) | `npm run generate:audio` (2e passe) | **OK** — 239 fichiers (`0` régénéré, `239` à jour, **9370,3 Ko**) |
+| Lint ESLint & Typage TS | `npm run lint && npx tsc -b` | **OK** — `0` erreur, `0` avertissement |
+| Suite de tests Vitest + axe-core | `npm test` | **OK** — **10 fichiers / 38 tests** réussis (M1–M8 axe-core, rotation d’écran M3/M7, 28 photos & 239 MP3) |
+| Build production & pré-cache PWA | `npm run build` | **OK** (`1.24 s`) — `precache 564 entries (14943.86 KiB)` (`dist/sw.js`, `dist/assets/index-CFxXTf_S.js`) |
+| Captures multi-écrans & zéro réseau externe | `npm run screenshots` | **OK** — 7 captures dans `docs/screenshots/jalon-4/`, `overflow=false`, `errors=0`, `external=0` |
+
+---
+
+## Mise à niveau Médias & Audio (avant Jalon 4) — 15 photographies libres & 79 voix MP3
+
+- **Date de vérification :** 8 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Vitest 5.1.2, Google Chrome 158 (via Playwright).
+
+### 1. Livrables Médias & Audio hors-ligne
+
+- **15 photographies naturalistes libres de droits** (`public/media/photos/*.webp`, **1437,4 Ko** au total, sans aucun filigrane ni restriction NC/ND), sourcées sur Wikimedia Commons, optimisées en local (`900x800` max, WebP qualité 82) et référencées avec leurs métadonnées complètes dans `src/content/mediaRegistry.ts` :
+  - *Phylliidae* : `phyllium-femelle.webp` (*Phyllium philippinicum*, Ebe.wiki, CC BY-SA 4.0), `phyllium-male.webp` (*Phyllium philippinicum*, Drägüs, Domaine public), `phyllium-oeuf.webp` (*Pulchriphyllium giganteum*, Drägüs, Domaine public), `phyllium-eclosion.webp` (*Phyllium bioculatum* L1, Rison Thumboor, CC BY 2.0), `phyllium-jeune.webp` (*Pulchriphyllium pulchrifolium*, Doublebears, CC BY-SA 4.0), `phyllium-mue.webp` (*Pulchriphyllium giganteum*, Drägüs, Domaine public).
+  - *Plantes hôtes & milieu* : `rameau-ronce.webp` (*Rubus fruticosus*, Emőke Dénes, CC BY-SA 4.0), `rameau-chene.webp` (*Quercus robur*, Emőke Dénes, CC BY-SA 4.0), `rameau-botanique.webp` (*Carpinus betulus* & *Fagus sylvatica*, AnRo0002, CC0).
+  - *Animaux de la Mission 2* : `animal-papillon.webp` (*Papilio machaon*, Zeynel Cebeci, CC BY-SA 3.0), `animal-fourmi.webp` (*Formica rufa*, Richard Bartz, CC BY-SA 2.5), `animal-coccinelle.webp` (*Coccinella septempunctata*, Flocci Nivis, CC BY 4.0), `animal-araignee.webp` (*Araneus diadematus*, Lucarelli, CC BY-SA 3.0), `animal-escargot.webp` (*Cornu aspersum*, Gzen92, CC BY-SA 4.0), `animal-mille-pattes.webp` (*Tachypodoiulus niger*, Holger Krisp, CC BY 3.0).
+- **Crédits & transparence** : crédit discret affiché sous les grandes planches photo (`MediaFrame.tsx`, Missions 1, 2, 4) et section dédiée **« Crédits photographiques et licences »** dans l'espace Adultes (`/adultes`, `EducatorsFoundationPage.tsx`).
+- **79 fichiers audio vocaux MP3 en français naturel** (`public/media/audio/*.mp3`, **3359,3 Ko** au total), générés automatiquement depuis `src/content/audioRegistry.ts` via `npm run generate:audio` (`scripts/generate-audio.mjs` avec `edge-tts` : `fr-FR-VivienneMultilingualNeural` pour Mimo et `fr-FR-DeniseNeural` pour la narration, `--rate=-4%`) avec cache SHA-256 incrémental (`scripts/.audio-cache.json`).
+
+### 2. Contrôles qualité exécutés
+
+| Contrôle | Commande | Résultat |
+| :--- | :--- | :--- |
+| Génération vocale (cache incrémental) | `npm run generate:audio` | **OK** — 79 fichiers (`0` régénéré, `79` à jour, **3359,3 Ko**) |
+| Lint ESLint | `npm run lint` | **OK** — `0` erreur, `0` avertissement |
+| Suite de tests Vitest + axe-core | `npm test` | **OK** — **10 fichiers / 33 tests** réussis (existence physique des 15 WebP + 79 MP3, rejet NC/ND) |
+| Build production & pré-cache PWA | `npm run build` | **OK** (`967 ms`) — `precache 218 entries (5909.10 KiB)` (`dist/sw.js`) |
+| Captures multi-écrans & zéro réseau externe | `npm run screenshots` | **OK** — 7 captures dans `docs/screenshots/jalon-3/`, `overflow=false`, `errors=0`, `external=0` |
+
+---
+
+## Jalon 3 — Missions 1 à 4 & moteurs d'activités réutilisables
+
+- **Date de vérification :** 8 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Vitest 5.1.2, Google Chrome 158 (via Playwright).
+
+### 1. Livrables du Jalon 3
+- **Missions 1 à 4 complètes et pilotées par les données** (`src/content/modules/phyllium/missions/m1.ts`..`m4.ts`, `audioRegistry.ts`, `mediaRegistry.ts`) :
+  1. **Mission 1 — Qui se cache dans les feuilles ?** (`HiddenObjectActivity`) : scènes végétales SVG (ronce, chêne, canopée tropicale) avec difficulté progressive par niveau (1 à 2 scènes, 1 à 4 phasmes cachés, balancement foliaire, indice doux progressif, sans chronomètre).
+  2. **Mission 2 — Est-ce vraiment un insecte ?** (`SortingActivity`) : tri de 3 à 7 animaux du jardin (phasme, papillon, fourmi, coccinelle vs araignée, escargot, mille-pattes) selon les critères 6 pattes / 2 antennes / 3 tagmes, en glisser-déposer Pointer Events, tactile ou clavier (`←` / `→`).
+  3. **Mission 3 — Observe mon corps** (`AnatomyExplorer` + `DragToTargetActivity` + `PhylliumAnatomyDiagram`) : exploration interactive et jeu de reconstruction de 3 à 7 parties (jusqu'aux yeux et aux ailes au niveau 4) avec repères SVG centrés et étiquettes accessibles.
+  4. **Mission 4 — De l'œuf au phasme adulte** (`LifeCycleExplorer` + `SequenceActivity`) : frise chronologique adaptée au niveau (3, 4 ou 5 stades hémimétaboles numérotés séquentiellement), explication illustrée de la mue et question scientifique de synthèse au niveau 4.
+- **8 nouvelles illustrations SVG naturalistes** (`src/content/modules/phyllium/illustrations/` : 6 animaux + éclosion + mue, portant le registre à 16 entrées prêtes à recevoir de vraies photographies).
+- **Carnet de naturaliste enrichi** (`NotebookFoundationPage.tsx`, `appStore.ts`) : enregistrement des missions réussies et affichage des 4 fiches découvertes adaptées au niveau d'âge.
+- **Correctif d'architecture multi-supports** (`AppShell.tsx`) : stabilisation de l'arbre `<main>{children}</main>` entre les mises en page PC, tablette et smartphone garantissant la conservation d'état sans remontage lors d'une rotation ou d'un redimensionnement de fenêtre.
+
+### 2. Vérifications exécutées et résultats réels
+
+| Vérification | Commande | Résultat constaté |
+|---|---|---|
+| Qualité & frontières | `npm run lint` | 0 erreur, 0 avertissement |
+| Tests & accessibilité | `npm test` | **10 fichiers, 31 tests réussis** (PRNG, 4 moteurs, parcours complet + carnet, conservation d'état au redimensionnement, validation contenu M1-M4, et 0 violation `axe-core` sur `/missions` et les 4 missions) |
+| Build production & PWA | `npm run build` | `tsc -b && vite build` OK en `1.09s`, zéro avertissement, `dist/sw.js` et `dist/manifest.webmanifest` générés (`30` entrées précachées) |
+| Recette visuelle (`docs/screenshots/jalon-3/`) | `npm run screenshots` | 0 erreur console/JS, 0 requête externe, 0 débordement horizontal sur 7 vues (hub PC `1366×768` & `1920×1080`, M1 tablette portrait `800×1024`, M2 tablette paysage `1020×768`, M3 smartphone `360×800`, M4 Mode Classe/TNI `1366×768`, M3 jeu de reconstruction `1366×768`) |
+| Déploiement public | `node scripts/deploy-vercel.mjs` | Déploiement `READY` sur `https://mission-phyllium.vercel.app` (`GET /`, `/manifest.webmanifest`, `/sw.js` → `200`) |
+
+---
+
+## Jalon 2 & Correctif Audio — Illustrations de référence, Scène d'accueil animée, Mimo & Verrouillage parental
+
+- **Date de vérification :** 8 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Vitest 5.1.2, Google Chrome 158 (via Playwright).
+
+### 1. Améliorations vocales intégrées
+- **Priorité aux fichiers audio locaux :** création de `public/media/audio/` et `src/content/audioRegistry.ts` ; pré-chargement PWA `.mp3`/`.ogg`/`.m4a` configuré dans `vite.config.ts` ; lecture audio prioritaire avec bascule transparente vers la synthèse vocale en cas d'absence ou d'erreur.
+- **Classement intelligent des voix naturelles :** priorité donnée aux voix françaises *Natural* / *Neural* / *Online* / *Google français* / prénoms naturels récents (*Denise*, *Éloïse*, *Vivienne*, *Amélie*, *Audrey*, *Thomas*…) avant les anciennes voix compactes robotiques (*Hortense*, *Paul*, *eSpeak*), paramètres `pitch = 1.0` et `rate = 0.95`, et secours automatique vers une voix locale si une voix en ligne échoue hors-ligne.
+- **Sélecteur de voix dans `SettingsDialog` :** liste les voix `fr` de l'appareil avec repère `★`, indique la voix retenue en mode automatique, propose **« Tester cette voix »** et sauvegarde le choix localement.
+
+### 2. Livrables du Jalon 2
+- **Bibliothèque de 8 illustrations SVG naturalistes** (`src/content/modules/phyllium/illustrations/`) : femelle adulte, mâle adulte, œuf (capsule + opercule), jeune phasme juvénile, rameau de ronce, rameau de chêne, rameau botanique et mascotte Mimo.
+- **Scène d'accueil immersive** (`HomeCanopyScene.tsx`) : feuillage de ronce animé doucement (`leaf-sway`, respecte `reducedMotion`), phasme feuille camouflé sur 3 cachettes possibles, contrôle souris/doigt/clavier, indice doux et ambiance sonore Web Audio activable/désactivable.
+- **Mascotte Mimo** (`MimoCompanion.tsx`) : morphologie fidèle de *Phyllium*, bulles audio/visuelles adaptées aux 4 niveaux.
+- **Verrouillage parental discret** (`ParentalGate.tsx`, `AdultGuard.tsx`) : maintien 2 secondes (avec alternative clavier/handicap) puis consigne écrite à 3 chiffres en toutes lettres sans lecture vocale ; session reverrouillable sur `/adultes`.
+
+### 3. Vérifications exécutées et résultats réels
+
+| Vérification | Commande | Résultat constaté |
+|---|---|---|
+| Qualité & frontières | `npm run lint` | 0 erreur, 0 avertissement |
+| Tests & accessibilité | `npm test` | **7 fichiers, 22 tests réussis** (dont priorités audio, `ParentalGate`, validation 8 planches + registre audio, et 0 violation `axe-core` sur `/`, `/adultes` verrouillé et `/adultes` déverrouillé) |
+| Build production & PWA | `npm run build` | `tsc -b && vite build` OK, zéro avertissement Vite, `dist/sw.js` et `dist/manifest.webmanifest` générés |
+| Recette visuelle (`docs/screenshots/jalon-2/`) | `npm run screenshots` | 0 erreur console/JS, 0 requête externe, 0 débordement horizontal sur les 5 formats + Mode Classe + Verrouillage parental + Planches adultes |
+| Déploiement public | `node scripts/deploy-vercel.mjs` | Déploiement `READY` sur `https://mission-phyllium.vercel.app` (`GET /`, `/manifest.webmanifest`, `/sw.js` → `200`) |
+
+---
+
+## Jalon 1 — Fondations techniques, design system, PWA & contenus initiaux (validé)
+
+- **Date :** 8 décembre 2026
+- **Résultat :** validé après vérification sur l'aperçu Vercel (design, typographie et architecture validés ; demande d'amélioration vocale traitée ci-dessus avant le Jalon 2).

@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme {
+  /* Palette officielle obligatoire : carnet naturaliste */
+  --color-sage: #A8B5A2;
+  --color-sage-soft: #E1E7DD;
+  --color-sage-tint: #EFF3EC;
+  --color-forest: #304D3C;
+  --color-forest-deep: #21372A;
+  --color-beige: #F4EFE4;
+  --color-paper: #FAF7F0;
+  --color-blush: #E8CACB;
+  --color-blush-soft: #F5E6E7;
+  --color-earth: #89735D;
+  --color-earth-ink: #5E4C3B;
+  --color-border-warm: #D5CCB9;
+
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Andika', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-sheet: 1.125rem;
+  --radius-pill: 9999px;
+
+  --shadow-sheet: 0 2px 10px -2px rgba(48, 77, 60, 0.08), 0 1px 3px rgba(94, 76, 59, 0.06);
+  --shadow-float: 0 10px 28px -6px rgba(33, 55, 42, 0.16);
+}
+
+:root {
+  --target-min: 48px;
+  --surface-paper: var(--color-paper);
+  --surface-canvas: var(--color-beige);
+  --ink-primary: var(--color-forest);
+  --ink-secondary: var(--color-earth-ink);
+  --border-card: var(--color-border-warm);
+}
+
+/* Niveau 1 (3-4 ans) : cibles tactiles agrandies à 56x56 px minimum */
+html[data-level='1'] {
+  --target-min: 56px;
+}
+
+/* Mode Classe / TNI : typographie agrandie, contrastes renforcés, cibles élargies */
+html[data-class-mode='true'] {
+  font-size: 118%;
+  --target-min: 60px;
+  --surface-paper: #FFFFFF;
+  --ink-primary: #172B1F;
+  --ink-secondary: #433426;
+  --border-card: #304D3C;
+}
+
+@media (min-width: 1024px) {
+  html[data-class-mode='true'] {
+    font-size: 126%;
+  }
+}
+
+@media (min-width: 768px) {
+  html[data-class-mode='true'] .level-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  /* Grain discret de papier naturaliste */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    color: var(--ink-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 3px solid #304D3C;
+    outline-offset: 2px;
+  }
+}
+
+/* Règle du cahier naturaliste : filet botanique discret */
+.notebook-rule {
+  border-bottom: 1px dashed rgba(137, 115, 93, 0.35);
+}
+
+html[data-class-mode='true'] .notebook-card {
+  border-width: 2px;
+  border-color: #304D3C;
+}
+
+@keyframes leaf-sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(1.8deg) translateY(-2px);
+  }
+}
+
+@keyframes canopy-breathe {
+  0%,
+  100% {
+    transform: rotate(-0.7deg);
+  }
+  50% {
+    transform: rotate(0.7deg);
+  }
+}
+
+.animate-leaf-sway {
+  animation: leaf-sway 6.5s ease-in-out infinite;
+  transform-origin: center top;
+}
+
+.animate-canopy-breathe {
+  animation: canopy-breathe 8.5s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+/* Respect strict de la réduction des mouvements (utilisateur OU système) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Lien d'évitement clavier */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 60;
+  background: #304D3C;
+  color: #FAF7F0;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+}
+
+/* Zones de sécurité smartphone (encoches iOS / Android) */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}

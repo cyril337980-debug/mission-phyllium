@@ -1,0 +1,341 @@
+import { defineGame } from '@/core/content/define';
+
+export const GAME_10 = defineGame({
+  id: 'g10-vrai-faux',
+  number: 10,
+  title: 'Vrai ou faux',
+  mediaId: 'phyllium-mue',
+  introAudioId: 'g10-intro',
+  completionAudioId: 'g10-done',
+  shortGoal: {
+    1: 'Réponds Vrai ou Faux aux questions simples de Mimo.',
+    2: 'Teste tes connaissances scientifiques sans chronomètre.',
+    3: 'Démêle le vrai du faux sur l’anatomie, la mue et le camouflage du phasme.',
+    4: 'Quiz entomologique rigoureux : chaque réponse s’accompagne d’une explication détaillée.',
+  },
+  intro: {
+    1: 'Est-ce vrai ou est-ce faux ? Regarde bien la photo puis donne ton avis !',
+    2: 'Mimo te lance des affirmations sur les phasmes et les insectes : à toi de dire Vrai ou Faux !',
+    3: 'Chaque partie tire de nouvelles questions au hasard avec de vraies explications scientifiques.',
+    4: 'Valide ou corrige chaque affirmation scientifique : aucune pénalité en cas d’erreur, on apprend en essayant.',
+  },
+  completionMessage: {
+    1: 'Super ! Tu es très fort au Vrai ou Faux de la nature !',
+    2: 'Bravo ! Tu connais plein de vrais secrets sur les phasmes feuilles !',
+    3: 'Excellent ! Tu évites même les pièges classiques sur les araignées et la mue !',
+    4: 'Félicitations jeune entomologiste ! Relance un nouveau tirage pour explorer toute la banque.',
+  },
+  engine: 'true-false',
+  config: {
+    instructionAudioId: 'g10-tf-instruction',
+    instruction: {
+      1: 'Écoute la phrase et choisis Vrai (oui) ou Faux (non).',
+      2: 'Observe la photo, lis la phrase et choisis Vrai ou Faux.',
+      3: 'Décide si chaque affirmation scientifique est vraie ou fausse.',
+      4: 'Analyse chaque proposition scientifique : Vrai ou Faux ? (Flèches ← et → acceptées).',
+    },
+    items: [
+      {
+        id: 'tf-six-pattes',
+        mediaId: 'phyllium-anatomie-dorsale',
+        isTrue: true,
+        minLevel: 1,
+        statement: {
+          1: 'Le phasme feuille possède six pattes comme tous les insectes.',
+          2: 'Comme tous les insectes, le phasme feuille a exactement 6 pattes et 2 antennes.',
+          3: 'Le phasme feuille a 6 pattes attachées à son thorax et 2 antennes sur sa tête.',
+          4: 'Chez Phyllium philippinicum, les 3 paires de pattes (6 au total) s’articulent toutes sur le thorax.',
+        },
+        hint: {
+          1: 'Compte les pattes sur les côtés : 3 à gauche et 3 à droite !',
+          2: '3 + 3 = 6 pattes, c’est la règle des insectes.',
+          3: 'Vérifie la règle d’or de la Mission 2.',
+          4: 'Le thorax en 3 segments porte chacune des 3 paires de pattes.',
+        },
+        explanation: {
+          1: 'Vrai ! Compte bien : 3 d’un côté et 3 de l’autre font bien 6 pattes.',
+          2: 'Vrai ! Six pattes et deux antennes montrent bien que le phasme est un insecte.',
+          3: 'Vrai ! Tout insecte possède 3 parties (tête, thorax, abdomen), 6 pattes thoraciques et 2 antennes.',
+          4: 'Vrai ! Le prothorax, le mésothorax et le métathorax portent chacun une paire de pattes lobées.',
+        },
+      },
+      {
+        id: 'tf-araignee-insecte',
+        mediaId: 'animal-araignee',
+        isTrue: false,
+        minLevel: 1,
+        statement: {
+          1: 'L’araignée est un insecte parce qu’elle est petite.',
+          2: 'L’araignée est un insecte qui a 6 pattes.',
+          3: 'L’araignée fait partie de la famille des insectes, comme le phasme et la coccinelle.',
+          4: 'Une araignée (Arachnida) appartient au même groupe zoologique que les insectes.',
+        },
+        hint: {
+          1: 'Compte vite les pattes de l’araignée sur la photo !',
+          2: 'Combien de pattes a une araignée ? 6 ou 8 ?',
+          3: 'Une araignée a 8 pattes et aucune antenne…',
+          4: 'Compare le nombre de pattes et d’antennes à ceux d’un insecte.',
+        },
+        explanation: {
+          1: 'Faux ! L’araignée a 8 pattes (4 + 4) et aucune antenne : ce n’est pas un insecte !',
+          2: 'Faux ! L’araignée possède 8 pattes et 0 antenne : c’est un arachnide.',
+          3: 'Faux ! L’araignée est un arachnide (8 pattes, 2 parties du corps), jamais un insecte.',
+          4: 'Faux ! Les arachnides (8 pattes, 0 antenne, corps en 2 tagmes) forment une classe distincte des insectes.',
+        },
+      },
+      {
+        id: 'tf-herbivore',
+        mediaId: 'rameau-ronce',
+        isTrue: true,
+        minLevel: 1,
+        statement: {
+          1: 'Le phasme feuille mange des feuilles vertes.',
+          2: 'Le phasme feuille est herbivore : il ne mange jamais d’autres insectes.',
+          3: 'En élevage, certaines espèces comme Phyllium philippinicum mangent des feuilles de ronce ou de chêne.',
+          4: 'Les phasmes sont exclusivement phytophages et leur régime varie selon les espèces.',
+        },
+        hint: {
+          1: 'As-tu déjà vu un phasme croquer une fourmi ou une feuille ?',
+          2: 'Que croque le phasme grâce à sa bouche ?',
+          3: 'Pense à la Mission 5 sur son repas !',
+          4: 'Phytophage signifie « qui se nourrit uniquement de végétaux ».',
+        },
+        explanation: {
+          1: 'Vrai ! Le phasme est doux et croque seulement des feuilles adaptées.',
+          2: 'Vrai ! Les phasmes sont herbivores (végétariens) et ne chassent jamais.',
+          3: 'Vrai ! Ronce et chêne nourrissent plusieurs espèces en captivité, même si chaque espèce a ses plantes propres.',
+          4: 'Vrai ! Tous les phasmes connus sont strictement phytophages ; le choix des plantes hôtes dépend de l’espèce.',
+        },
+      },
+      {
+        id: 'tf-morsure',
+        mediaId: 'phyllium-reference',
+        isTrue: false,
+        minLevel: 1,
+        statement: {
+          1: 'Le phasme est méchant et attaque les enfants.',
+          2: 'Le phasme feuille chasse d’autres insectes pour les dévorer.',
+          3: 'Le phasme feuille utilise ses pattes plates pour piquer les prédateurs avec du venin.',
+          4: 'Les Phylliidae possèdent du venin ou un aiguillon défensif sur l’abdomen.',
+        },
+        hint: {
+          1: 'Quel est le véritable secret du phasme pour se protéger ?',
+          2: 'Mange-t-il des mouches ou reste-t-il caché en imitant une feuille ?',
+          3: 'Se défend-il en piquant ou par le camouflage ?',
+          4: 'Sa défense repose sur l’homotypie, pas sur une arme chimique ou vulnérante.',
+        },
+        explanation: {
+          1: 'Faux ! Le phasme est parfaitement inoffensif : son seul secret est le camouflage !',
+          2: 'Faux ! Il est strictement herbivore et ne chasse jamais : il reste calme dans les feuilles.',
+          3: 'Faux ! Il n’a ni venin ni dard : ses lobes aplatis servent uniquement au camouflage.',
+          4: 'Faux ! Les Phylliidae sont inoffensifs et comptent sur le mimétisme foliaire et l’immobilité.',
+        },
+      },
+      {
+        id: 'tf-oeuf-graine',
+        mediaId: 'phyllium-oeuf',
+        isTrue: true,
+        minLevel: 1,
+        statement: {
+          1: 'L’œuf du phasme feuille ressemble beaucoup à une petite graine brune !',
+          2: 'Les œufs de phasme feuille imitent des graines pour tromper les animaux qui voudraient les manger.',
+          3: 'Au sommet de l’œuf de phasme feuille, un petit couvercle (opercule) s’ouvre à l’éclosion.',
+          4: 'Le mimétisme des œufs de Phylliidae imite de véritables graines végétales jusqu’à l’ouverture de l’opercule.',
+        },
+        hint: {
+          1: 'Regarde bien la photo des deux œufs bruns juste au-dessus !',
+          2: 'Ces œufs bruns et durs ressemblent-ils à des œufs d’oiseaux ou à des graines ?',
+          3: 'Observe le petit bouchon tout en haut de chaque œuf sur la photo.',
+          4: 'Même au stade embryonnaire, le camouflage opère.',
+        },
+        explanation: {
+          1: 'Vrai ! On les confond souvent avec de petites graines brunes au sol.',
+          2: 'Vrai ! Même l’œuf est camouflé comme une graine tombée sous l’arbre.',
+          3: 'Vrai ! Le minuscule bébé pousse cet opercule pour sortir à l’éclosion.',
+          4: 'Vrai ! Cette ressemblance cryptique protège les œufs posés sur la litière forestière pendant l’incubation.',
+        },
+      },
+      {
+        id: 'tf-chrysalide',
+        mediaId: 'phyllium-mue',
+        isTrue: false,
+        minLevel: 2,
+        statement: {
+          1: 'Le phasme forme un cocon comme le papillon.',
+          2: 'Pour grandir, le jeune phasme s’enferme dans une chrysalide comme le papillon.',
+          3: 'Le phasme passe par un stade de chenille puis de chrysalide avant de devenir adulte.',
+          4: 'Les phasmes sont des insectes holométaboles formant une chrysalide nymphale.',
+        },
+        hint: {
+          2: 'Comment grandit un phasme sur la photo au-dessus ? Il fait une…',
+          3: 'Le jeune phasme ressemble déjà à un petit phasme sans passer par un cocon.',
+          4: 'Distingue croissance hémimétabole par mues successives vs métamorphose complète.',
+        },
+        explanation: {
+          2: 'Faux ! Le phasme sort de sa vieille peau (mue) plusieurs fois : jamais de chrysalide.',
+          3: 'Faux ! Pas de chenille ni de cocon : le jeune phasme grandit par mues successives en changeant d’exosquelette.',
+          4: 'Faux ! Les phasmes sont hémimétaboles : les nymphes ressemblent aux adultes et grandissent par exuviations successives.',
+        },
+      },
+      {
+        id: 'tf-femelle-vole',
+        mediaId: 'phyllium-reference',
+        isTrue: false,
+        minLevel: 2,
+        statement: {
+          2: 'La femelle adulte de Phyllium philippinicum sait très bien voler loin dans le ciel.',
+          3: 'Chez Phyllium philippinicum, la femelle utilise ses larges ailes pour voler d’arbre en arbre.',
+          4: 'La femelle de Phyllium philippinicum dispose d’ailes postérieures membraneuses lui permettant un vol actif.',
+        },
+        hint: {
+          2: 'Qui sait voler un peu : la grosse femelle ou le mâle tout fin ?',
+          3: 'Ses élytres verts en feuille servent surtout au camouflage…',
+          4: 'Compare la femelle sédentaire et le mâle léger de la Mission 7.',
+        },
+        explanation: {
+          2: 'Faux ! La femelle reste accrochée aux branches sans voler ; seul le mâle plus fin peut voleter.',
+          3: 'Faux ! Chez Phyllium philippinicum, la femelle ne vole pas : ses élytres imitent une feuille.',
+          4: 'Faux ! Chez cette espèce, seule la morphologie ailée du mâle permet de courts vols (la femelle est lourde et aptère au vol).',
+        },
+      },
+      {
+        id: 'tf-vent-balancement',
+        mediaId: 'scene-canopee',
+        isTrue: true,
+        minLevel: 2,
+        statement: {
+          2: 'Le phasme se balance doucement d’avant en arrière pour imiter une feuille dans le vent.',
+          3: 'Même en marchant, le phasme oscille doucement comme une feuille agitée par la brise.',
+          4: 'Le balancement mimétique saccadé du phasme réduit sa détection par les prédateurs visuels.',
+        },
+        hint: {
+          2: 'Pense au coup de vent observé dans la Mission 6 !',
+          3: 'Pourquoi oscille-t-il sur place sur son rameau ?',
+          4: 'Les prédateurs repèrent les mouvements continus inhabituels dans le feuillage.',
+        },
+        explanation: {
+          2: 'Vrai ! Ce doux mouvement de balancement le confond avec les feuilles bougées par l’air.',
+          3: 'Vrai ! En imitant la danse des feuilles au vent, il trompe les oiseaux et lézards.',
+          4: 'Vrai ! Ce comportement cryptique associe camouflage morphologique (homotypie) et camouflage comportemental.',
+        },
+      },
+      {
+        id: 'tf-relacher-nature',
+        mediaId: 'milieu-foret-temperee',
+        isTrue: false,
+        minLevel: 2,
+        statement: {
+          2: 'Si on a élevé un phasme tropical chez soi, il faut le relâcher librement dans la forêt près de l’école.',
+          3: 'Il est recommandé de relâcher des phasmes tropicaux d’élevage dans la nature en France.',
+          4: 'On peut libérer sans risque des phasmes d’élevage non indigènes dans les écosystèmes locaux.',
+        },
+        hint: {
+          2: 'Pense à la Mission 8 sur la protection des insectes et des milieux naturels !',
+          3: 'Que risque-t-il de se passer pour l’animal et pour les plantes de la forêt ?',
+          4: 'Réfléchis aux règles de biosécurité concernant les espèces exotiques d’élevage.',
+        },
+        explanation: {
+          2: 'Faux ! On ne relâche jamais un animal d’élevage exotique dans la nature : il risquerait de souffrir du froid ou de perturber le milieu.',
+          3: 'Faux ! Un phasme tropical ne vient pas de nos forêts : il faut toujours garder un élevage responsable sans jamais le relâcher dehors.',
+          4: 'Faux ! On ne doit jamais relâcher une espèce d’élevage exotique dans la nature afin de préserver la biodiversité locale et éviter sa mortalité.',
+        },
+      },
+      {
+        id: 'tf-male-antennes',
+        mediaId: 'phyllium-male',
+        isTrue: true,
+        minLevel: 2,
+        statement: {
+          2: 'Chez Phyllium philippinicum, le mâle adulte porte des antennes bien plus longues que la femelle.',
+          3: 'Les longues antennes fines du mâle Phyllium philippinicum l’aident à retrouver la femelle cachée.',
+          4: 'Chez Phyllium philippinicum, le dimorphisme antennaire donne des antennes longues au mâle et très courtes à la femelle.',
+        },
+        hint: {
+          2: 'Compare les deux photographies de la Mission 7.',
+          3: 'Regarde devant la tête du mâle vert élancé sur la photo.',
+          4: 'Les mâles cherchent les femelles grâce aux récepteurs olfactifs antennaires.',
+        },
+        explanation: {
+          2: 'Vrai ! Regarde le haut de la photo : ses deux longues antennes fines dépassent loin devant sa tête !',
+          3: 'Vrai ! Chez cette espèce, ses longues antennes captent les odeurs dans l’air (mais cela peut varier selon d’autres espèces).',
+          4: 'Vrai ! Chez Phyllium philippinicum, les antennes filiformes du mâle contrastent nettement avec celles, courtes, de la femelle.',
+        },
+      },
+      {
+        id: 'tf-cloporte-insecte',
+        mediaId: 'animal-cloporte',
+        isTrue: false,
+        minLevel: 3,
+        statement: {
+          3: 'Le cloporte qui se roule en boule sous les pierres est un insecte à 6 pattes.',
+          4: 'Armadillidium vulgare (cloporte commun) est un insecte coléoptère de l’humus.',
+        },
+        hint: {
+          3: 'Attention au piège du Mini-jeu 5 : combien de paires de pattes a un cloporte ?',
+          4: '7 paires de pattes = 14 pattes au total !',
+        },
+        explanation: {
+          3: 'Faux ! Le cloporte a 14 pattes (7 paires) : c’est un crustacé terrestre, jamais un insecte !',
+          4: 'Faux ! Armadillidium vulgare est un crustacé isopode terrestre (14 pattes, respiration humide), précieux décomposeur.',
+        },
+      },
+      {
+        id: 'tf-taches-brunes',
+        mediaId: 'phyllium-reference',
+        isTrue: true,
+        minLevel: 3,
+        statement: {
+          3: 'Certaines taches brunes sur le dos d’un phasme feuille imitent les bords secs ou abîmés d’une feuille.',
+          4: 'La pigmentation brune irrégulière du tégument et des bords renforce le camouflage cryptique en imitant la sénescence foliaire.',
+        },
+        hint: {
+          3: 'Observe bien les petites marques brun-roux sur l’abdomen de la femelle.',
+          4: 'Une vraie feuille dans la nature n’est jamais uniformément parfaite…',
+        },
+        explanation: {
+          3: 'Vrai ! Dans un arbre, presque aucune feuille n’est intacte : imiter une feuille un peu croquée ou tachée cache encore mieux l’insecte !',
+          4: 'Vrai ! Ces taches nécrotiques simulées rendent la silhouette d’autant plus indiscernable au milieu du feuillage réel.',
+        },
+      },
+      {
+        id: 'tf-mue-exosquelette',
+        mediaId: 'phyllium-mue',
+        isTrue: true,
+        minLevel: 3,
+        statement: {
+          3: 'Pour devenir plus grand, le phasme fabrique une nouvelle peau souple dessous et sort de son ancien squelette externe.',
+          4: 'L’exuviation (mue) permet la croissance par renouvellement de la cuticule rigide (exosquelette).',
+        },
+        hint: {
+          3: 'Regarde sur la photo la forme vide blanche accrochée au-dessus du phasme vert.',
+          4: 'Une enveloppe extérieure rigide ne peut pas s’étirer indéfiniment…',
+        },
+        explanation: {
+          3: 'Vrai ! Comme l’exosquelette ne s’étire pas, le jeune phasme doit en sortir plusieurs fois avant l’âge adulte.',
+          4: 'Vrai ! Après chaque mue (exuviation), le phasme reste calme le temps que sa nouvelle cuticule durcisse et grandisse.',
+        },
+      },
+      {
+        id: 'tf-lombric-insecte',
+        mediaId: 'animal-lombric',
+        isTrue: false,
+        minLevel: 4,
+        statement: {
+          4: 'Le ver de terre (Lumbricus terrestris) est une larve d’insecte qui perd ses pattes en creusant.',
+        },
+        hint: {
+          4: 'Insectes = Arthropodes à pattes articulées ; les vers annelés forment un autre embranchement.',
+        },
+        explanation: {
+          4: 'Faux ! Le ver de terre est un annélide à corps mou segmenté, dépourvu de pattes toute sa vie (jamais un insecte).',
+        },
+      },
+    ],
+    perLevel: {
+      1: { count: 4 },
+      2: { count: 6 },
+      3: { count: 8 },
+      4: { count: 10 },
+    },
+  },
+});

@@ -1,0 +1,580 @@
+import { defineGame } from '@/core/content/define';
+
+export const GAME_11 = defineGame({
+  id: 'g11-intrus',
+  number: 11,
+  title: 'L’intrus',
+  mediaId: 'animal-cloporte',
+  introAudioId: 'g11-intro',
+  completionAudioId: 'g11-done',
+  shortGoal: {
+    1: 'Trouve l’image qui ne va pas avec les autres !',
+    2: 'Repère l’intrus parmi les photos et découvre pourquoi.',
+    3: 'Classe insectes, autres animaux, végétaux et milieux pour débusquer chaque intrus.',
+    4: 'Justifie scientifiquement chaque exclusion (taxonomie, alimentation, mimétisme, anatomie).',
+  },
+  intro: {
+    1: 'Trois images se ressemblent, mais une image s’est trompée de groupe ! Laquelle ?',
+    2: 'Observe bien toutes les photographies et touche l’intrus !',
+    3: 'Un seul élément n’appartient pas à la même famille ou ne suit pas la même règle. À toi de jouer !',
+    4: 'Analyse le critère commun du groupe photographique et isole le spécimen intrus avec sa justification.',
+  },
+  completionMessage: {
+    1: 'Bravo ! Tu as trouvé tous les intrus sans te tromper !',
+    2: 'Quel œil ! Tu sais très bien classer les animaux, les plantes et les décors !',
+    3: 'Super ! Chaque intrus a trouvé son explication scientifique grâce à tes observations.',
+    4: 'Excellent esprit de classification naturaliste ! Relance un tirage pour varier les groupes.',
+  },
+  engine: 'odd-one-out',
+  config: {
+    instructionAudioId: 'g11-odd-instruction',
+    instruction: {
+      1: 'Touche l’image qui est différente des autres !',
+      2: 'Trouve l’intrus qui ne suit pas la même règle que ses voisins.',
+      3: 'Compare attentivement les photos et sélectionne l’intrus du groupe.',
+      4: 'Identifie l’intrus biologique ou écologique parmi ces spécimens photographiés.',
+    },
+    groups: [
+      {
+        id: 'grp-insectes-araignee',
+        minLevel: 1,
+        prompt: {
+          1: 'Lequel N’EST PAS un insecte à 6 pattes ?',
+          2: 'Trouve l’intrus : trois sont des insectes, un seul n’en est pas un !',
+          3: 'Repère l’animal qui n’appartient pas à la classe des insectes.',
+          4: 'Isole le non-insecte parmi ces quatre arthropodes photographiés.',
+        },
+        hint: {
+          1: 'Compte les pattes sur chaque image : qui en a 8 au lieu de 6 ?',
+          2: 'Cherche l’arachnide avec ses 8 pattes et sa toile !',
+          3: 'Phasme, papillon et coccinelle ont 6 pattes et 2 antennes…',
+          4: 'Araneus diadematus compte 8 pattes et 0 antenne.',
+        },
+        scientificNote: {
+          1: 'L’araignée a 8 pattes : elle n’est pas un insecte !',
+          2: 'L’araignée est un arachnide (8 pattes, 0 antenne), tandis que phasme, papillon et coccinelle sont des insectes.',
+          3: 'Les 6 pattes thoraciques + 2 antennes caractérisent toujours les insectes.',
+          4: 'Chez les Arachnida, 4 paires de pattes et absence d’antennes séparent nettement l’araignée des Insecta.',
+        },
+        options: [
+          {
+            id: 'opt-phasme',
+            label: 'Phasme feuille',
+            mediaId: 'phyllium-reference',
+            isIntruder: false,
+            feedback: {
+              1: 'Le phasme feuille a bien 6 pattes : c’est un insecte !',
+              2: 'Regarde ses pattes vertes : il en a 6 et 2 antennes, c’est bien un insecte.',
+              3: 'Phyllium philippinicum appartient aux insectes (Phasmatodea).',
+              4: 'Ce phasme est bien un insecte à 6 pattes et 2 antennes.',
+            },
+          },
+          {
+            id: 'opt-araignee',
+            label: 'Araignée épeire',
+            mediaId: 'animal-araignee',
+            isIntruder: true,
+            feedback: {
+              1: 'Bravo ! L’araignée est l’intrus : compte ses 8 pattes !',
+              2: 'Exact ! Avec ses 8 pattes et 0 antenne, l’araignée est un arachnide.',
+              3: 'Parfait ! 8 pattes, corps en 2 parties et 0 antenne : ce n’est pas un insecte.',
+              4: 'Juste ! Araneus diadematus est un arachnide (8 pattes), et non un insecte.',
+            },
+          },
+          {
+            id: 'opt-papillon',
+            label: 'Papillon Machaon',
+            mediaId: 'animal-papillon',
+            isIntruder: false,
+            feedback: {
+              1: 'Non, le papillon est un vrai insecte (6 pattes).',
+              2: 'Le Machaon est un insecte (6 pattes, 2 antennes).',
+              3: 'Papilio machaon est bien un insecte lépidoptère.',
+              4: 'Le papillon fait bien partie de la classe des insectes.',
+            },
+          },
+          {
+            id: 'opt-coccinelle',
+            label: 'Coccinelle',
+            mediaId: 'animal-coccinelle',
+            isIntruder: false,
+            feedback: {
+              1: 'La coccinelle a 6 petites pattes : c’est un insecte.',
+              2: 'La coccinelle appartient bien aux insectes.',
+              3: 'Coccinella septempunctata est un coléoptère (donc un insecte).',
+              4: 'C’est un insecte à 6 pattes sous élytres.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-insectes-escargot',
+        minLevel: 1,
+        prompt: {
+          1: 'Lequel n’a AUCUNE patte ni antenne d’insecte ?',
+          2: 'Trois insectes sont là : trouve le mollusque qui s’est glissé dans la bande !',
+          3: 'Qui n’a ni 6 pattes ni squelette externe articulé ?',
+          4: 'Trouve l’intrus non-arthropode parmi ces quatre animaux du jardin.',
+        },
+        hint: {
+          1: 'Qui porte une coquille en spirale sur le dos ?',
+          2: 'Cherche l’escargot tout mou dans sa coquille.',
+          3: 'Abeille, fourmi et libellule ont 6 pattes articulées.',
+          4: 'Cornu aspersum est un mollusque gastéropode sans aucune patte.',
+        },
+        scientificNote: {
+          1: 'L’escargot a 0 patte et une coquille : c’est un mollusque !',
+          2: 'Fourmi, abeille et libellule ont 6 pattes : l’escargot est un mollusque.',
+          3: 'Les insectes ont une carapace articulée (exosquelette) et 6 pattes ; l’escargot a un corps mou.',
+          4: 'Mollusques (corps mou, pied musculeux) vs Insectes (arthropodes hexapodes à exosquelette).',
+        },
+        options: [
+          {
+            id: 'opt-escargot',
+            label: 'Escargot Petit-gris',
+            mediaId: 'animal-escargot',
+            isIntruder: true,
+            feedback: {
+              1: 'Oui ! L’escargot n’a pas de pattes : c’est un mollusque !',
+              2: 'Bravo ! 0 patte et une coquille en spirale : c’est bien lui l’intrus.',
+              3: 'Parfait ! L’escargot est un mollusque gastéropode au corps mou.',
+              4: 'Exact ! Cornu aspersum n’a ni pattes articulées ni exosquelette d’insecte.',
+            },
+          },
+          {
+            id: 'opt-fourmi',
+            label: 'Fourmi rousse',
+            mediaId: 'animal-fourmi',
+            isIntruder: false,
+            feedback: {
+              1: 'La fourmi a 6 pattes : c’est un insecte.',
+              2: 'La fourmi est bien un insecte.',
+              3: 'Formica rufa a 6 pattes et 2 antennes.',
+              4: 'C’est un insecte hyménoptère à 6 pattes.',
+            },
+          },
+          {
+            id: 'opt-abeille',
+            label: 'Abeille domestique',
+            mediaId: 'animal-abeille',
+            isIntruder: false,
+            feedback: {
+              1: 'L’abeille est un insecte qui fait du miel.',
+              2: 'L’abeille a bien 6 pattes et 2 antennes.',
+              3: 'Apis mellifera est un insecte pollinisateur.',
+              4: 'L’abeille est un insecte hexapode.',
+            },
+          },
+          {
+            id: 'opt-libellule',
+            label: 'Libellule',
+            mediaId: 'animal-libellule',
+            isIntruder: false,
+            feedback: {
+              1: 'La libellule a 6 pattes : c’est un insecte volant.',
+              2: 'Avec 6 pattes et 2 courtes antennes, la libellule est bien un insecte.',
+              3: 'Sympetrum striolatum est un insecte odonate.',
+              4: 'La libellule est bien un insecte à 6 pattes.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-repas-galets',
+        minLevel: 1,
+        prompt: {
+          1: 'Lequel ne se MANGE PAS quand on est un phasme ?',
+          2: 'Trois plantes nourrissent des phasmes, un seul objet n’est pas une plante !',
+          3: 'Trouve l’élément qui n’est pas une plante hôte comestible pour les phasmes.',
+          4: 'Isole l’intrus minéral parmi ces plantes nourricières.',
+        },
+        hint: {
+          1: 'Le phasme croque des feuilles vertes, jamais de cailloux !',
+          2: 'Cherche ce qui est dur et gris sur la photo.',
+          3: 'Ronce, chêne et framboisier sont des végétaux à feuilles.',
+          4: 'Un insecte phytophage ne peut consommer aucun minéral dur.',
+        },
+        scientificNote: {
+          1: 'Les galets sont des cailloux : le phasme mange seulement des feuilles !',
+          2: 'Le phasme est herbivore (ronce, chêne, framboisier ou goyavier selon l’espèce).',
+          3: 'Tous les phasmes sont phytophages et mangent des végétaux adaptés à leur espèce.',
+          4: 'Ronce, chêne et framboisier nourrissent plusieurs espèces en captivité, contrairement aux minéraux.',
+        },
+        options: [
+          {
+            id: 'opt-galets',
+            label: 'Des galets',
+            mediaId: 'aliment-galets',
+            isIntruder: true,
+            feedback: {
+              1: 'Bravo ! Les cailloux ne sont pas des feuilles à manger !',
+              2: 'Exact ! Les galets sont des minéraux durs, pas des plantes.',
+              3: 'Parfait ! Ronce, chêne et framboisier sont des feuilles adaptées, jamais les galets.',
+              4: 'Exactement : les galets ne sont pas de la matière végétale assimilable.',
+            },
+          },
+          {
+            id: 'opt-ronce',
+            label: 'Feuilles de ronce',
+            mediaId: 'rameau-ronce',
+            isIntruder: false,
+            feedback: {
+              1: 'Les feuilles de ronce sont très bonnes pour beaucoup de phasmes.',
+              2: 'La ronce est une vraie plante nourricière !',
+              3: 'Rubus fruticosus convient à de nombreuses espèces élevées.',
+              4: 'Rubus fruticosus est une plante hôte d’élevage classique.',
+            },
+          },
+          {
+            id: 'opt-chene',
+            label: 'Feuilles de chêne',
+            mediaId: 'rameau-chene',
+            isIntruder: false,
+            feedback: {
+              1: 'Les feuilles de chêne nourrissent le phasme.',
+              2: 'Le chêne est un végétal adapté !',
+              3: 'Quercus robur sert souvent en élevage au printemps.',
+              4: 'Le chêne pédonculé est une plante hôte appréciée.',
+            },
+          },
+          {
+            id: 'opt-framboisier',
+            label: 'Feuilles de framboisier',
+            mediaId: 'plante-framboisier',
+            isIntruder: false,
+            feedback: {
+              1: 'Le framboisier est une plante proche de la ronce.',
+              2: 'Ces feuilles font aussi un bon repas pour certaines espèces.',
+              3: 'Rubus idaeus convient comme la ronce en élevage.',
+              4: 'Ce végétal de la famille des Rosacées est adapté à P. philippinicum.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-camouflage-neige',
+        minLevel: 1,
+        prompt: {
+          1: 'Où le phasme feuille vert NE PEUT PAS bien se cacher ?',
+          2: 'Trois décors cachent bien un phasme vert, un seul le fait repérer tout de suite !',
+          3: 'Quel milieu n’offre aucun camouflage foliaire à un phasme feuille vert ?',
+          4: 'Isole l’environnement inadapté au camouflage cryptique d’un Phyllium vert.',
+        },
+        hint: {
+          1: 'Le phasme est tout vert : où le voit-on tout de suite ?',
+          2: 'Cherche un sol tout blanc sans aucune feuille verte !',
+          3: 'Sur la neige, la couleur verte ressort énormément.',
+          4: 'Un camouflage par homotypie exige correspondance de couleur et de structure.',
+        },
+        scientificNote: {
+          1: 'Vert sur blanc, on le repère tout de suite sur la neige !',
+          2: 'Le phasme vert est adapté aux feuillages verts (ronces, forêt, prairie), jamais à la neige.',
+          3: 'Sans feuilles assorties, le camouflage ne trompe plus les prédateurs.',
+          4: 'Le mimétisme foliaire est une adaptation strictement liée au milieu végétal vert.',
+        },
+        options: [
+          {
+            id: 'opt-neige',
+            label: 'Champ de neige blanc',
+            mediaId: 'milieu-neige',
+            isIntruder: true,
+            feedback: {
+              1: 'Oui ! Un phasme vert sur de la neige toute blanche se voit tout de suite !',
+              2: 'Bravo ! La neige blanche fait un fort contraste avec la couleur verte du phasme.',
+              3: 'Exact ! Trop froide et toute blanche, la neige rend le camouflage impossible.',
+              4: 'Parfait : rupture chromatique totale et climat incompatible avec un insecte tropical.',
+            },
+          },
+          {
+            id: 'opt-ronce',
+            label: 'Feuillage de ronce',
+            mediaId: 'scene-ronce',
+            isIntruder: false,
+            feedback: {
+              1: 'Dans les ronces vertes, il est très bien caché.',
+              2: 'Les ronces dentelées offrent un excellent abri.',
+              3: 'Vert sur vert, la silhouette du phasme se confond.',
+              4: 'Milieu foliaire cohérent avec sa coloration.',
+            },
+          },
+          {
+            id: 'opt-goyavier',
+            label: 'Feuilles de goyavier',
+            mediaId: 'scene-canopee',
+            isIntruder: false,
+            feedback: {
+              1: 'Il ressemble beaucoup à ces belles feuilles !',
+              2: 'Les feuilles nervurées cachent parfaitement le phasme.',
+              3: 'La nervation du goyavier ressemble trait pour trait au phasme.',
+              4: 'Homotypie quasi parfaite avec les feuilles tropicales de goyavier.',
+            },
+          },
+          {
+            id: 'opt-chene',
+            label: 'Rameau de chêne',
+            mediaId: 'scene-chene',
+            isIntruder: false,
+            feedback: {
+              1: 'Sur le chêne, les feuilles vertes le dissimulent.',
+              2: 'Le chêne protège bien sa silhouette.',
+              3: 'Parmi ces feuilles vertes, il passe inaperçu.',
+              4: 'Feuillage dense offrant un camouflage efficace.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-insectes-cloporte',
+        minLevel: 2,
+        prompt: {
+          2: 'Attention ! Quel petit animal sous les pierres a 14 pattes et N’EST PAS un insecte ?',
+          3: 'Trouve le crustacé terrestre caché parmi trois véritables insectes.',
+          4: 'Distingue l’isopode terrestre (14 pattes) des trois insectes (6 pattes).',
+        },
+        hint: {
+          2: 'Cherche l’animal gris qui se roule en boule comme une petite armure.',
+          3: 'Phasme, abeille et papillon sont des insectes.',
+          4: 'Armadillidium vulgare est un crustacé terrestre et non un insecte.',
+        },
+        scientificNote: {
+          2: 'Le cloporte a 14 pattes : il appartient aux crustacés comme le crabe !',
+          3: 'Même s’il est petit, le cloporte (14 pattes) n’est pas un insecte.',
+          4: 'Un insecte possède toujours 6 pattes ; le cloporte en compte 14 (7 paires).',
+        },
+        options: [
+          {
+            id: 'opt-cloporte',
+            label: 'Cloporte commun',
+            mediaId: 'animal-cloporte',
+            isIntruder: true,
+            feedback: {
+              2: 'Gagné ! Le cloporte a 14 pattes : c’est un crustacé terrestre !',
+              3: 'Exact ! Avec 7 paires de pattes, le cloporte n’est pas un insecte.',
+              4: 'Tout juste : Armadillidium vulgare appartient aux crustacés isopodes.',
+            },
+          },
+          {
+            id: 'opt-phasme',
+            label: 'Phasme feuille mâle',
+            mediaId: 'phyllium-male',
+            isIntruder: false,
+            feedback: {
+              2: 'Le phasme mâle est bien un insecte à 6 pattes.',
+              3: 'C’est un insecte de l’ordre des Phasmatodea.',
+              4: 'Il possède 6 pattes et 2 antennes : c’est un insecte.',
+            },
+          },
+          {
+            id: 'opt-abeille',
+            label: 'Abeille',
+            mediaId: 'animal-abeille',
+            isIntruder: false,
+            feedback: {
+              2: 'L’abeille est bien un insecte à 6 pattes.',
+              3: 'Apis mellifera est un insecte pollinisateur.',
+              4: 'C’est un insecte hyménoptère à 6 pattes.',
+            },
+          },
+          {
+            id: 'opt-papillon',
+            label: 'Papillon',
+            mediaId: 'animal-papillon',
+            isIntruder: false,
+            feedback: {
+              2: 'Le papillon a bien 6 pattes : c’est un insecte.',
+              3: 'Le Machaon est un insecte lépidoptère.',
+              4: 'C’est un véritable insecte à 6 pattes et 2 antennes.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-cycle-phasme',
+        minLevel: 2,
+        prompt: {
+          2: 'Lequel N’EST PAS une étape de la vie du phasme feuille ?',
+          3: 'Trois photos montrent la croissance du phasme, une seule montre un tout autre insecte !',
+          4: 'Isole l’animal extérieur au cycle de vie hémimétabole des Phylliidae.',
+        },
+        hint: {
+          2: 'Cherche le grand papillon coloré qui ne vient pas de l’œuf de phasme !',
+          3: 'Œuf, mue et femelle appartiennent au cycle du phasme…',
+          4: 'Papilio machaon est un lépidoptère étranger aux phasmes feuilles.',
+        },
+        scientificNote: {
+          2: 'Œuf → jeune phasme → mues → adulte : jamais de papillon dans la famille du phasme !',
+          3: 'Le jeune phasme grandit par mues jusqu’au stade adulte sans jamais devenir chenille ni papillon.',
+          4: 'Cycle des phasmes (hémimétabole) sans lien avec les lépidoptères holométaboles.',
+        },
+        options: [
+          {
+            id: 'opt-papillon',
+            label: 'Papillon Machaon',
+            mediaId: 'animal-papillon',
+            isIntruder: true,
+            feedback: {
+              2: 'Oui ! Le papillon vient d’une chenille, pas d’un œuf de phasme !',
+              3: 'Exact ! Le papillon a son propre cycle (chenille → chrysalide) différent du phasme.',
+              4: 'Juste : Papilio machaon est un lépidoptère totalement étranger au cycle des Phylliidae.',
+            },
+          },
+          {
+            id: 'opt-oeuf',
+            label: 'Œufs de phasme',
+            mediaId: 'phyllium-oeuf',
+            isIntruder: false,
+            feedback: {
+              2: 'C’est le tout début de la vie du phasme !',
+              3: 'L’œuf marque le premier stade du cycle.',
+              4: 'C’est bien le stade embryonnaire du cycle de vie.',
+            },
+          },
+          {
+            id: 'opt-mue',
+            label: 'La mue',
+            mediaId: 'phyllium-mue',
+            isIntruder: false,
+            feedback: {
+              2: 'Le jeune phasme mue pour grandir.',
+              3: 'Les mues successives assurent la croissance du phasme.',
+              4: 'L’exuviation est indispensable au passage entre stades juvéniles et adulte.',
+            },
+          },
+          {
+            id: 'opt-adulte',
+            label: 'Phasme adulte',
+            mediaId: 'phyllium-reference',
+            isIntruder: false,
+            feedback: {
+              2: 'C’est le phasme devenu grand !',
+              3: 'L’imago adulte achève la croissance.',
+              4: 'C’est l’étape reproductrice adulte du phasme.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-plantes-pain',
+        minLevel: 3,
+        prompt: {
+          3: 'Lequel est un aliment humain transformé, totalement inadapté aux phasmes ?',
+          4: 'Isole l’intrus non-foliaire parmi les végétaux nourriciers possibles.',
+        },
+        hint: {
+          3: 'Qui sort du four du boulanger au lieu de pousser sur une branche ?',
+          4: 'Cherche la nourriture cuite d’origine céréalière humaine.',
+        },
+        scientificNote: {
+          3: 'Les insectes phytophages consomment exclusivement des plantes fraîches adaptées, jamais du pain.',
+          4: 'Les phasmes prélèvent leur eau et nutriments directement dans le limbe végétal frais.',
+        },
+        options: [
+          {
+            id: 'opt-pain',
+            label: 'Pain tranché',
+            mediaId: 'aliment-pain',
+            isIntruder: true,
+            feedback: {
+              3: 'Exact ! Le pain cuit est pour les humains, jamais pour les phasmes.',
+              4: 'Juste : un produit cuit et sec est totalement impropre au régime phytophage.',
+            },
+          },
+          {
+            id: 'opt-goyavier',
+            label: 'Goyavier',
+            mediaId: 'plante-goyavier',
+            isIntruder: false,
+            feedback: {
+              3: 'Le goyavier est une plante hôte naturelle en climat tropical.',
+              4: 'Psidium guajava est une plante hôte naturelle des Phylliidae.',
+            },
+          },
+          {
+            id: 'opt-ronce',
+            label: 'Ronce',
+            mediaId: 'rameau-ronce',
+            isIntruder: false,
+            feedback: {
+              3: 'La ronce nourrit de nombreuses espèces en élevage.',
+              4: 'Rubus fruticosus est une plante nourricière classique.',
+            },
+          },
+          {
+            id: 'opt-charme',
+            label: 'Charme & hêtre',
+            mediaId: 'rameau-botanique',
+            isIntruder: false,
+            feedback: {
+              3: 'Ces feuilles nourrissent plusieurs espèces au printemps.',
+              4: 'Ces feuillus tempérés sont utilisables en captivité selon les espèces.',
+            },
+          },
+        ],
+      },
+      {
+        id: 'grp-arthropodes-lombric',
+        minLevel: 3,
+        prompt: {
+          3: 'Trois de ces animaux ont des pattes articulées ; un seul a un corps mou sans patte !',
+          4: 'Isole l’annélide dépourvu d’appendices articulés parmi ces trois arthropodes.',
+        },
+        hint: {
+          3: 'Regarde le ver de terre rose qui rampe dans l’humus sans aucune patte.',
+          4: 'Fourmi, cloporte et araignée sont des arthropodes à pattes articulées.',
+        },
+        scientificNote: {
+          3: 'Le ver de terre (lombric) n’a pas de pattes : c’est un annélide très utile qui aère la terre.',
+          4: 'Arthropodes (pattes et squelette externe articulés) vs Annélides (corps cylindrique mou segmenté sans pattes).',
+        },
+        options: [
+          {
+            id: 'opt-lombric',
+            label: 'Ver de terre (lombric)',
+            mediaId: 'animal-lombric',
+            isIntruder: true,
+            feedback: {
+              3: 'Bravo ! Le ver de terre a 0 patte : c’est un annélide utile aux sols !',
+              4: 'Exact ! Lumbricus terrestris n’est ni insecte ni arthropode : c’est un annélide.',
+            },
+          },
+          {
+            id: 'opt-araignee',
+            label: 'Araignée épeire',
+            mediaId: 'animal-araignee',
+            isIntruder: false,
+            feedback: {
+              3: 'L’araignée a 8 pattes articulées (arthropode arachnide).',
+              4: 'Araneus diadematus possède bien des pattes articulées.',
+            },
+          },
+          {
+            id: 'opt-cloporte',
+            label: 'Cloporte commun',
+            mediaId: 'animal-cloporte',
+            isIntruder: false,
+            feedback: {
+              3: 'Le cloporte a 14 pattes articulées sous son armure.',
+              4: 'Ce crustacé isopode appartient aux arthropodes.',
+            },
+          },
+          {
+            id: 'opt-fourmi',
+            label: 'Fourmi rousse',
+            mediaId: 'animal-fourmi',
+            isIntruder: false,
+            feedback: {
+              3: 'La fourmi possède 6 pattes articulées sur le thorax.',
+              4: 'Formica rufa est un insecte (arthropode hexapode).',
+            },
+          },
+        ],
+      },
+    ],
+    perLevel: {
+      1: { roundCount: 3, optionsPerRound: 3 },
+      2: { roundCount: 4, optionsPerRound: 4 },
+      3: { roundCount: 5, optionsPerRound: 4 },
+      4: { roundCount: 6, optionsPerRound: 4 },
+    },
+  },
+});
