@@ -93,25 +93,35 @@ export function GamesHubPage() {
         })}
       </section>
 
-      {/* Suite de la feuille de route 3D PBR : Visionneuse 3D (Jalon 6B) & Terrarium 3D (Jalon 7) */}
+      {/* Visionneuse 3D PBR active (Jalon 6B) & futur Terrarium 3D (Jalon 7) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {UPCOMING_3D_ROADMAP.map((item, idx) => (
-          <Card
-            key={item.id}
-            as="section"
-            tone={idx === 1 ? 'sage' : 'paper'}
-            className="space-y-2.5"
+        <Card as="section" tone="sage" className="flex flex-col justify-between gap-3">
+          <div className="space-y-2">
+            <span className="inline-flex rounded-full bg-forest px-2.5 py-0.5 text-xs font-semibold text-paper">
+              Nouveau · Jalon 6B actif
+            </span>
+            <h2 className="font-display text-lg font-semibold text-forest-deep">
+              Visionneuse anatomique 3D PBR (360°)
+            </h2>
+            <p className="text-sm text-forest-deep/90 leading-relaxed">
+              Observe en 3D réaliste la femelle, le mâle, le jeune et l’œuf sous tous les angles
+              (dessus, trois-quarts et profil fin) avec repères sonorisés et loupe macro.
+            </p>
+          </div>
+          <Link
+            to="/jeux/g12-laboratoire"
+            className="inline-flex min-h-[var(--target-min)] items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-paper hover:bg-forest-deep transition-colors shadow-sm"
           >
+            Ouvrir la visionneuse 3D →
+          </Link>
+        </Card>
+
+        {UPCOMING_3D_ROADMAP.map((item) => (
+          <Card key={item.id} as="section" tone="paper" className="space-y-2.5">
             <span className="inline-flex rounded-full bg-beige px-2.5 py-0.5 text-xs font-semibold text-earth-ink border border-border-warm">
               {item.badge}
             </span>
-            <h2
-              className={`font-display text-lg font-semibold ${
-                idx === 1 ? 'text-forest-deep' : 'text-forest'
-              }`}
-            >
-              {item.title}
-            </h2>
+            <h2 className="font-display text-lg font-semibold text-forest">{item.title}</h2>
             <p className="text-sm text-forest-deep/90 leading-relaxed">{item.note}</p>
             <p className="text-xs text-earth-ink">
               Fonctionnement 100 % hors-ligne et sans aucune mécanique punitive.

@@ -28,14 +28,8 @@ export const PHYLLIUM_GAMES = [
 
 export const UPCOMING_3D_ROADMAP = [
   {
-    id: 'jalon-6b',
-    badge: 'Prochainement · Jalon 6B',
-    title: 'Visionneuse anatomique 3D PBR (360°)',
-    note: 'Observation libre en 3D photoréaliste (profil fin foliaire, relief dorsal et repères interactifs issus de nos photographies).',
-  },
-  {
     id: 'jalon-7',
-    badge: 'Ensuite · Jalon 7',
+    badge: 'Prochainement · Jalon 7',
     title: 'Terrarium virtuel 3D PBR interactif',
     note: 'Vivarium en verre et bois naturel avec rameaux réalistes, stades de développement cliquables, zoom macro et balancement mimétique.',
   },

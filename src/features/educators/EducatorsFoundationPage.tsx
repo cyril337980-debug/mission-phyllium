@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import { WORKSHOP_CONTACT } from '@/content/config/contact';
 import { MEDIA_REGISTRY, type MediaId } from '@/content/mediaRegistry';
+import { MODEL_IDS, MODEL_REGISTRY } from '@/content/modelRegistry';
 import { DEFAULT_MODULE } from '@/content/registry';
 import type { FactScope } from '@/core/content/types';
 import { useFullscreen } from '@/core/display/useFullscreen';
@@ -270,6 +271,65 @@ export function EducatorsFoundationPage() {
                 {meta?.sourceUrl ? (
                   <a
                     href={meta.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-xs font-semibold text-forest underline hover:text-forest-deep shrink-0"
+                  >
+                    Source &amp; licence ↗
+                  </a>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      {/* Modèles 3D PBR et provenance */}
+      <Card as="section" className="no-print space-y-4">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-forest">
+            Modèles 3D PBR et provenance
+          </h2>
+          <p className="text-sm text-earth-ink mt-1">
+            Les 4 modèles <code className="text-xs bg-beige px-1.5 py-0.5 rounded">.glb</code>{' '}
+            embarqués dans{' '}
+            <code className="text-xs bg-beige px-1.5 py-0.5 rounded">public/media/models/</code>{' '}
+            sont générés localement à partir de nos photographies détourées (100 % hors-ligne).
+            Pour utiliser vos propres scans ou fichiers{' '}
+            <code className="text-xs bg-beige px-1.5 py-0.5 rounded">.glb</code>, déposez-les dans
+            ce dossier avec la convention{' '}
+            <code className="text-xs bg-beige px-1.5 py-0.5 rounded">+Y</code> dorsal et{' '}
+            <code className="text-xs bg-beige px-1.5 py-0.5 rounded">-Z</code> vers l’avant :
+            le moteur normalise automatiquement leur taille.
+          </p>
+        </div>
+
+        <ul className="divide-y divide-earth/20 border-y border-earth/20 text-xs sm:text-sm">
+          {MODEL_IDS.map((modelId) => {
+            const entry = MODEL_REGISTRY[modelId];
+            return (
+              <li
+                key={modelId}
+                className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5"
+              >
+                <div>
+                  <span className="font-semibold text-forest">{entry.label}</span>
+                  {' · '}
+                  <em className="text-earth-ink">{entry.scientificName}</em>
+                  {' · '}
+                  <code className="text-xs bg-beige px-1.5 py-0.5 rounded">{entry.file}</code>
+                  <p className="text-xs text-earth-ink mt-0.5">
+                    {entry.credit.method} · Photo :{' '}
+                    <span className="font-medium text-forest">{entry.credit.photoAuthor}</span> ·{' '}
+                    Licence :{' '}
+                    <span className="font-medium text-forest">{entry.credit.photoLicense}</span> (
+                    {entry.credit.photoSource})
+                  </p>
+                </div>
+
+                {entry.credit.photoSourceUrl ? (
+                  <a
+                    href={entry.credit.photoSourceUrl}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="text-xs font-semibold text-forest underline hover:text-forest-deep shrink-0"

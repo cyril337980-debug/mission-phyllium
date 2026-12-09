@@ -30,9 +30,9 @@ export default defineConfig(({ mode }) => ({
       manifest,
       workbox: {
         // Tout est pré-chargé : l'application doit fonctionner intégralement hors-ligne,
-        // y compris les photos et enregistrements vocaux déposés dans public/media/.
+        // y compris les photos, modèles 3D (.glb) et enregistrements vocaux déposés dans public/media/.
         globPatterns: [
-          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,avif,woff2,ico,txt,webmanifest,mp3,ogg,m4a}',
+          '**/*.{js,css,html,svg,png,jpg,jpeg,webp,avif,woff2,ico,txt,webmanifest,mp3,ogg,m4a,glb}',
         ],
         globIgnores: ['media/audio/clip-*.mp3'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
@@ -53,6 +53,18 @@ export default defineConfig(({ mode }) => ({
               },
             },
           },
+          {
+            urlPattern: /media\/models\/.*\.glb$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mission-phyllium-models-3d-v1',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 32,
+                maxAgeSeconds: 365 * 24 * 60 * 60,
+              },
+            },
+          },
         ],
       },
       devOptions: { enabled: false },
@@ -62,6 +74,18 @@ export default defineConfig(({ mode }) => ({
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|zustand)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

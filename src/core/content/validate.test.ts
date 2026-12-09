@@ -1,10 +1,11 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AUDIO_REGISTRY } from '@/content/audioRegistry';
 import { WORKSHOP_CONTACT } from '@/content/config/contact';
 import { LEVEL_DEFINITIONS } from '@/content/config/levels';
 import { MEDIA_REGISTRY } from '@/content/mediaRegistry';
+import { MODEL_REGISTRY } from '@/content/modelRegistry';
 import { PHYLLIUM_GAMES } from '@/content/modules/phyllium/games';
 import {
   PHYLLIUM_DISCOVERIES,
@@ -15,11 +16,12 @@ import { defaultAutoReadForLevel } from '@/core/storage/appStore';
 import { validateContentBundle } from './validate';
 
 describe('validateContentBundle', () => {
-  it('valide l’ensemble des contenus réels (niveaux, modules, médias, audio, missions, jeux, découvertes)', () => {
+  it('valide l’ensemble des contenus réels (niveaux, modules, médias, modèles 3D, audio, missions, jeux, découvertes)', () => {
     const errors = validateContentBundle({
       levels: LEVEL_DEFINITIONS,
       modules: CONTENT_MODULES,
       mediaRegistry: MEDIA_REGISTRY,
+      modelRegistry: MODEL_REGISTRY,
       audioRegistry: AUDIO_REGISTRY,
       missions: PHYLLIUM_MISSIONS,
       games: PHYLLIUM_GAMES,
@@ -32,7 +34,7 @@ describe('validateContentBundle', () => {
     expect(PHYLLIUM_DISCOVERIES).toHaveLength(8);
   });
 
-  it('vérifie que toutes les photos et tous les MP3 déclarés existent physiquement hors-ligne', () => {
+  it('vérifie que toutes les photos, tous les modèles 3D .glb et tous les MP3 déclarés existent physiquement hors-ligne', () => {
     const publicDir = resolve(process.cwd(), 'public');
     let photoCount = 0;
     for (const [id, entry] of Object.entries(MEDIA_REGISTRY)) {
@@ -45,6 +47,19 @@ describe('validateContentBundle', () => {
       }
     }
     expect(photoCount).toBe(41);
+
+    const modelEntries = Object.entries(MODEL_REGISTRY);
+    expect(modelEntries).toHaveLength(4);
+    for (const [id, model] of modelEntries) {
+      const modelPath = resolve(publicDir, 'media/models', model.file);
+      expect(existsSync(modelPath), `Modèle 3D manquant pour ${id}: ${modelPath}`).toBe(true);
+      const size = statSync(modelPath).size;
+      expect(size, `Modèle 3D trop petit : ${model.file}`).toBeGreaterThan(10_000);
+      expect(size, `Modèle 3D trop lourd pour le pré-cache PWA : ${model.file}`).toBeLessThan(500_000);
+      const header = readFileSync(modelPath).subarray(0, 4);
+      expect(header.toString('ascii'), `En-tête binaire glTF invalide pour ${model.file}`).toBe('glTF');
+    }
+
     for (const [id, entry] of Object.entries(AUDIO_REGISTRY)) {
       expect(entry.file, `Audio manquant pour ${id}`).toMatch(/\.mp3$/);
       if (entry.file) {

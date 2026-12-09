@@ -532,6 +532,52 @@ export interface OddOneOutConfig {
   >;
 }
 
+export interface ModelAnchor {
+  u: number;
+  v: number;
+}
+
+export interface ModelEntry<MediaKey extends string = string> {
+  /** Fichier dans `public/media/models/`. */
+  file: string;
+  /** Nom court affiché sur le sélecteur de stade/sexe. */
+  label: string;
+  /** Nom scientifique affiché sous le modèle. */
+  scientificName: string;
+  /** Photo locale utilisée en repli 2D (WebGL indisponible) et source des textures. */
+  fallbackMediaId: MediaKey;
+  /** Ratio largeur/hauteur de la photo de repli 2D (pour positionner les repères). */
+  fallbackAspect: number;
+  /** Matériau foliaire légèrement translucide (phasmes) ou minéral/chorion (œuf). */
+  foliage: boolean;
+  /** Repères anatomiques cliquables (coordonnées dorsales normalisées). */
+  anchors: Record<string, ModelAnchor>;
+  /** Provenance du modèle (affichée dans l'espace Adultes). */
+  credit: {
+    method: string;
+    photoAuthor: string;
+    photoLicense: string;
+    photoSource: string;
+    photoSourceUrl?: string;
+  };
+}
+
+export type Viewer3DAnglePreset = 'dorsal' | 'trois-quarts' | 'profil' | 'ventral';
+
+export interface Lab3DHotspotConfig {
+  id: string;
+  anchorKey: string;
+  label: string;
+  focusAngle?: Viewer3DAnglePreset;
+  observation: LeveledText;
+}
+
+export interface Lab3DSpecimenConfig {
+  modelId: string;
+  summary: LeveledText;
+  hotspots: readonly Lab3DHotspotConfig[];
+}
+
 export interface MagnifierHotspotConfig {
   id: string;
   label: string;
@@ -554,6 +600,9 @@ export interface MagnifierSpecimenConfig {
 export interface MagnifierLabConfig {
   instruction: LeveledText;
   instructionAudioId: string;
+  viewer3dInstruction: LeveledText;
+  viewer3dInstructionAudioId: string;
+  models3d: readonly Lab3DSpecimenConfig[];
   specimens: readonly MagnifierSpecimenConfig[];
   perLevel: Record<
     Level,

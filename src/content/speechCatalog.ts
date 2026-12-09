@@ -22,6 +22,7 @@ import {
 import { MIMO_MESSAGES } from './config/mimo';
 import { SETTINGS_LABELS } from './config/settings';
 import { GAMES_HUB_INTRO, HOME_TEXTS, MISSIONS_HUB_INTRO } from './config/ui-texts';
+import { MODEL_REGISTRY, type ModelId } from './modelRegistry';
 import { PHYLLIUM_GAMES } from './modules/phyllium/games';
 import { PHYLLIUM_DISCOVERIES, PHYLLIUM_MISSIONS } from './modules/phyllium/missions';
 
@@ -222,6 +223,30 @@ function buildSpeechCatalog() {
       }
       case 'magnifier': {
         registerLeveled(payload.config.instruction, `${sourcePrefix}.instruction`);
+        registerLeveled(
+          payload.config.viewer3dInstruction,
+          `${sourcePrefix}.viewer3dInstruction`,
+        );
+        for (const modelSpec of payload.config.models3d) {
+          const entry = MODEL_REGISTRY[modelSpec.modelId as ModelId];
+          if (entry) {
+            registerText(entry.label, `${sourcePrefix}.model3d(${modelSpec.modelId}).label`);
+          }
+          registerLeveled(
+            modelSpec.summary,
+            `${sourcePrefix}.model3d(${modelSpec.modelId}).summary`,
+          );
+          for (const spot of modelSpec.hotspots) {
+            registerText(
+              spot.label,
+              `${sourcePrefix}.model3d(${modelSpec.modelId}).spot(${spot.id}).label`,
+            );
+            registerLeveled(
+              spot.observation,
+              `${sourcePrefix}.model3d(${modelSpec.modelId}).spot(${spot.id}).observation`,
+            );
+          }
+        }
         for (const spec of payload.config.specimens) {
           for (const spot of spec.hotspots) {
             registerText(spot.label, `${sourcePrefix}.spec(${spec.id}).spot(${spot.id}).label`);

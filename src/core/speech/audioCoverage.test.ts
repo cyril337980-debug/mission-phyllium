@@ -14,6 +14,7 @@ import {
 import { MIMO_MESSAGES } from '@/content/config/mimo';
 import { SETTINGS_LABELS } from '@/content/config/settings';
 import { GAMES_HUB_INTRO, HOME_TEXTS, MISSIONS_HUB_INTRO } from '@/content/config/ui-texts';
+import { MODEL_REGISTRY, type ModelId } from '@/content/modelRegistry';
 import { PHYLLIUM_GAMES } from '@/content/modules/phyllium/games';
 import { PHYLLIUM_DISCOVERIES, PHYLLIUM_MISSIONS } from '@/content/modules/phyllium/missions';
 import {
@@ -232,6 +233,46 @@ describe('Couverture audio MP3 100 % (zéro bascule robotique)', () => {
               [ENGINE_SPEECH.thinkTogetherHintPrefix, pickForLevel(item.hint, lvl)],
               `${game.id}-hint-${item.id}-L${lvl}`,
             );
+          }
+        }
+      } else if (game.engine === 'magnifier') {
+        for (const lvl of ALL_LEVELS) {
+          assertTextCovered(
+            pickForLevel(game.config.instruction, lvl),
+            `${game.id}-lab-inst-L${lvl}`,
+            resolveLevelAudioId(game.config.instructionAudioId, lvl),
+          );
+          assertTextCovered(
+            pickForLevel(game.config.viewer3dInstruction, lvl),
+            `${game.id}-3d-inst-L${lvl}`,
+            resolveLevelAudioId(game.config.viewer3dInstructionAudioId, lvl),
+          );
+        }
+        for (const modelSpec of game.config.models3d) {
+          const regEntry = MODEL_REGISTRY[modelSpec.modelId as ModelId];
+          expect(regEntry, `Modèle absent de MODEL_REGISTRY : ${modelSpec.modelId}`).toBeDefined();
+          assertTextCovered(regEntry.label, `${game.id}-3d-model-label-${modelSpec.modelId}`);
+          for (const lvl of ALL_LEVELS) {
+            assertTextCovered(
+              pickForLevel(modelSpec.summary, lvl),
+              `${game.id}-3d-summary-${modelSpec.modelId}-L${lvl}`,
+            );
+            for (const spot of modelSpec.hotspots) {
+              assertSegmentsCovered(
+                [spot.label, pickForLevel(spot.observation, lvl)],
+                `${game.id}-3d-spot-${spot.id}-L${lvl}`,
+              );
+            }
+          }
+        }
+        for (const spec of game.config.specimens) {
+          for (const spot of spec.hotspots) {
+            for (const lvl of ALL_LEVELS) {
+              assertSegmentsCovered(
+                [spot.label, pickForLevel(spot.observation, lvl)],
+                `${game.id}-2d-spot-${spot.id}-L${lvl}`,
+              );
+            }
           }
         }
       }

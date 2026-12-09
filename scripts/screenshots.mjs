@@ -5,63 +5,108 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(rootDir, 'docs/screenshots/jalon-6a');
+const outDir = resolve(rootDir, 'docs/screenshots/jalon-6b');
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 const VIEWPORTS = [
   {
-    name: '01-jeux-hub-12-jeux-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux',
-  },
-  {
-    name: '02-g7-qui-suis-je-pc-1920x1080.png',
-    width: 1920,
-    height: 1080,
-    path: '/#/jeux/g7-qui-suis-je',
-    revealRiddleClue: true,
-  },
-  {
-    name: '03-g8-bon-repas-mode-classe-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux/g8-bon-repas',
-    classMode: true,
-  },
-  {
-    name: '04-g9-differences-tablette-paysage-1020x768.png',
-    width: 1020,
-    height: 768,
-    path: '/#/jeux/g9-differences',
-  },
-  {
-    name: '05-g10-vrai-faux-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux/g10-vrai-faux',
-    answerTrueFalse: true,
-  },
-  {
-    name: '06-g11-intrus-tablette-portrait-800x1024.png',
-    width: 800,
-    height: 1024,
-    path: '/#/jeux/g11-intrus',
-  },
-  {
-    name: '07-g12-laboratoire-pc-1366x768.png',
+    name: '01-labo-3d-dorsal-pc-1366x768.png',
     width: 1366,
     height: 768,
     path: '/#/jeux/g12-laboratoire',
-    magnifierInspect: true,
+    waitWebGL: true,
+    modelId: 'phyllium-femelle',
+    angleButton: 'Dessus',
+    expectedAngle: 'dorsal',
   },
   {
-    name: '08-g12-laboratoire-smartphone-360x800.png',
+    name: '02-labo-3d-trois-quarts-pc-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelId: 'phyllium-femelle',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+  },
+  {
+    name: '03-labo-3d-profil-pc-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelId: 'phyllium-femelle',
+    angleButton: 'Profil',
+    expectedAngle: 'profil',
+    selectSpotRegex: /Finesse foliaire de profil/i,
+  },
+  {
+    name: '04-labo-3d-male-tablette-paysage-1020x768.png',
+    width: 1020,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelButton: 'Mâle adulte',
+    modelId: 'phyllium-male',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+  },
+  {
+    name: '05-labo-3d-jeune-pc-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelButton: 'Jeune (nymphe)',
+    modelId: 'phyllium-jeune',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+  },
+  {
+    name: '06-labo-3d-oeuf-tablette-portrait-800x1024.png',
+    width: 800,
+    height: 1024,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelButton: 'Œuf',
+    modelId: 'phyllium-oeuf',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+  },
+  {
+    name: '07-labo-3d-smartphone-360x800.png',
     width: 360,
     height: 800,
     path: '/#/jeux/g12-laboratoire',
-    magnifierInspect: true,
+    waitWebGL: true,
+    modelId: 'phyllium-femelle',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+  },
+  {
+    name: '08-labo-3d-mode-classe-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    waitWebGL: true,
+    modelId: 'phyllium-femelle',
+    angleButton: 'Trois-quarts',
+    expectedAngle: 'trois-quarts',
+    classMode: true,
+  },
+  {
+    name: '09-labo-loupe-2d-pc-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux/g12-laboratoire',
+    switchTo2D: true,
+  },
+  {
+    name: '10-jeux-hub-pc-1366x768.png',
+    width: 1366,
+    height: 768,
+    path: '/#/jeux',
   },
 ];
 
@@ -83,7 +128,15 @@ try {
   browser = await chromium.launch({
     executablePath: '/usr/bin/google-chrome',
     headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    args: [
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+      '--enable-unsafe-swiftshader',
+    ],
   });
 
   for (const vp of VIEWPORTS) {
@@ -118,18 +171,50 @@ try {
       await page.waitForFunction(() => document.documentElement.dataset.classMode === 'true');
     }
 
-    if (vp.revealRiddleClue) {
-      const moreBtn = page.getByRole('button', { name: /Afficher un indice en plus/i });
-      if ((await moreBtn.count()) > 0) {
-        await moreBtn.click();
+    if (vp.waitWebGL) {
+      const fallbackCount = await page.locator('[data-viewer-mode="fallback-2d"]').count();
+      if (fallbackCount > 0) {
+        throw new Error(`${vp.name} : la visionneuse 3D est tombée en repli 2D (WebGL inactif).`);
       }
+
+      await page.waitForSelector('[data-viewer-mode="webgl"][data-viewer-ready="true"]', {
+        timeout: 15000,
+      });
+
+      if (vp.modelButton) {
+        await page.getByRole('button', { name: vp.modelButton, exact: true }).click();
+        await page.waitForSelector(
+          `[data-viewer-mode="webgl"][data-viewer-model="${vp.modelId}"][data-viewer-ready="true"]`,
+          { timeout: 15000 },
+        );
+      }
+
+      if (vp.angleButton) {
+        await page.getByRole('button', { name: vp.angleButton, exact: true }).click();
+        if (vp.expectedAngle) {
+          await page.waitForSelector(
+            `[data-viewer-mode="webgl"][data-viewer-angle="${vp.expectedAngle}"]`,
+            { timeout: 5000 },
+          );
+        }
+      }
+
+      if (vp.selectSpotRegex) {
+        await page.getByRole('button', { name: vp.selectSpotRegex }).first().click();
+      }
+
+      // Laisse l'animation de caméra (~420 ms) + 2 frames WebGL se stabiliser complètement
+      await page.waitForTimeout(700);
+      await page.evaluate(
+        () =>
+          new Promise((resolveRaf) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolveRaf)),
+          ),
+      );
     }
 
-    if (vp.answerTrueFalse) {
-      await page.getByRole('button', { name: /✓ Vrai/i }).click();
-    }
-
-    if (vp.magnifierInspect) {
+    if (vp.switchTo2D) {
+      await page.getByRole('button', { name: /Loupe photo 2D/i }).click();
       await page.getByRole('button', { name: '4×' }).click();
       await page.getByRole('button', { name: /^2\. / }).first().click();
     }
@@ -184,4 +269,4 @@ if (issues.length > 0) {
   console.error('Des problèmes ont été détectés:', JSON.stringify(issues, null, 2));
   process.exit(1);
 }
-console.log('Toutes les captures Jalon 6A (8 écrans) ont réussi sans erreur ni débordement.');
+console.log('Toutes les captures Jalon 6B (10 écrans, WebGL 3D multi-angles inclus) ont réussi sans erreur ni débordement.');

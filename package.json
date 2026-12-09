@@ -18,7 +18,8 @@
     "icons": "node scripts/generate-icons.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "generate:audio": "node scripts/generate-audio.mjs",
-    "generate:photos": "node scripts/fetch-photos.mjs --only-missing && python3 scripts/prepare-photoreal.py"
+    "generate:photos": "node scripts/fetch-photos.mjs --only-missing && python3 scripts/prepare-photoreal.py",
+    "generate:models": "python3 scripts/generate-models.py"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.1",

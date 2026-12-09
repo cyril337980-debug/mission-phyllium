@@ -1826,42 +1826,62 @@ export const AUDIO_REGISTRY = defineAudioRegistry({
   'g12-intro-1': {
     file: 'g12-intro-1.mp3',
     speaker: 'mimo',
-    text: 'Prends la grande loupe de chercheur ! Promène-la sur les photos pour découvrir plein de détails secrets.',
+    text: 'Tourne le phasme feuille dans tous les sens en 3D, puis regarde les photos avec la grande loupe !',
   },
   'g12-intro-2': {
     file: 'g12-intro-2.mp3',
     speaker: 'mimo',
-    text: 'Bienvenue au laboratoire photo ! Passe la loupe sur la femelle, le portrait de Mimo, le mâle et les œufs.',
+    text: 'Bienvenue au laboratoire ! Fais tourner la femelle, le mâle, le jeune et l’œuf en 3D ou passe à la loupe.',
   },
   'g12-intro-3': {
     file: 'g12-intro-3.mp3',
     speaker: 'mimo',
-    text: 'Choisis ton zoom et explore à la souris, au doigt ou au clavier chaque point d’observation.',
+    text: 'Observe nos modèles 3D sous tous les angles, surtout de profil pour voir la finesse des feuilles, ou explore à la loupe.',
   },
   'g12-intro-4': {
     file: 'g12-intro-4.mp3',
     speaker: 'mimo',
-    text: 'Station de micro-observation photographique : examine les structures anatomiques fines sur quatre planches macroscopiques.',
+    text: 'Station d’observation 3D et macroscopique : examine le relief dorsal, la finesse foliaire et les repères anatomiques.',
   },
   'g12-done-1': {
     file: 'g12-done-1.mp3',
     speaker: 'mimo',
-    text: 'Bravo ! Tu observes comme un vrai petit savant avec ta loupe !',
+    text: 'Bravo ! Tu observes le phasme comme un vrai petit chercheur, en 3D et à la loupe !',
   },
   'g12-done-2': {
     file: 'g12-done-2.mp3',
     speaker: 'mimo',
-    text: 'Super séance d’observation au laboratoire ! Tu peux continuer à tout zoomer si tu veux.',
+    text: 'Super séance au laboratoire ! Tu peux continuer à faire tourner les modèles 3D et tout zoomer librement.',
   },
   'g12-done-3': {
     file: 'g12-done-3.mp3',
     speaker: 'mimo',
-    text: 'Félicitations ! Tu sais manier la loupe d’entomologiste sur plusieurs stades et espèces.',
+    text: 'Félicitations ! Tu sais observer les stades de vie en 3D à 360 degrés et manier la loupe d’entomologiste.',
   },
   'g12-done-4': {
     file: 'g12-done-4.mp3',
     speaker: 'mimo',
-    text: 'Magnifique précision macroscopique ! Rappel : l’étape suivante ajoutera la visionneuse 3D interactive à 360 degrés.',
+    text: 'Excellente observation morphologique ! Tu maîtrises la visionneuse 3D anatomique et la loupe macroscopique.',
+  },
+  'g12-3d-instruction-1': {
+    file: 'g12-3d-instruction-1.mp3',
+    speaker: 'narrateur',
+    text: 'Fais glisser pour tourner le phasme, regarde-le aussi sur le côté et touche les ronds numérotés !',
+  },
+  'g12-3d-instruction-2': {
+    file: 'g12-3d-instruction-2.mp3',
+    speaker: 'narrateur',
+    text: 'Fais tourner le modèle à la souris ou au doigt, zoome de près et touche chaque repère numéroté.',
+  },
+  'g12-3d-instruction-3': {
+    file: 'g12-3d-instruction-3.mp3',
+    speaker: 'narrateur',
+    text: 'Pivote le spécimen sur 360 degrés, passe en vue de profil et clique sur les repères anatomiques.',
+  },
+  'g12-3d-instruction-4': {
+    file: 'g12-3d-instruction-4.mp3',
+    speaker: 'narrateur',
+    text: 'Manipule le spécimen en 3D sous tous les angles, notamment de profil, puis explore chaque repère morphologique.',
   },
   'g12-lab-instruction-1': {
     file: 'g12-lab-instruction-1.mp3',

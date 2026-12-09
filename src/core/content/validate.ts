@@ -8,6 +8,7 @@ import {
   type LevelDefinition,
   type MediaEntry,
   type MissionDefinition,
+  type ModelEntry,
 } from './types';
 
 export interface ContactField {
@@ -27,6 +28,7 @@ export interface ContentBundleToValidate {
   levels: readonly LevelDefinition[];
   modules: readonly ContentModule[];
   mediaRegistry: Record<string, MediaEntry>;
+  modelRegistry?: Record<string, ModelEntry>;
   audioRegistry?: Record<string, AudioEntry>;
   missions?: readonly MissionDefinition[];
   games?: readonly GameDefinition[];
@@ -36,6 +38,7 @@ export interface ContentBundleToValidate {
 
 const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PHOTO_FILE_RE = /^[a-z0-9._-]+\.(webp|jpg|jpeg|png|avif)$/i;
+const MODEL_FILE_RE = /^[a-z0-9._-]+\.glb$/i;
 const AUDIO_FILE_RE = /^[a-z0-9._-]+\.(mp3|ogg|m4a|wav)$/i;
 const FORBIDDEN_LICENSE_RE = /\b(NC|ND|ALL RIGHTS RESERVED)\b|CC\s*BY[\s-]*(NC|ND)/i;
 const FAKE_CONTACT_PATTERNS: readonly RegExp[] = [
@@ -199,6 +202,62 @@ export function validateContentBundle(bundle: ContentBundleToValidate): string[]
         errors.push(
           `Audio "${audioId}" : le fichier "${entry.file}" doit être un simple nom .mp3, .ogg, .m4a ou .wav dans public/media/audio/.`,
         );
+      }
+    }
+  }
+
+  // 3b-bis. Registre des modèles 3D `.glb` (facultatif lors d'appels partiels)
+  if (bundle.modelRegistry) {
+    const modelEntries = Object.entries(bundle.modelRegistry);
+    if (modelEntries.length === 0) {
+      errors.push('Le registre des modèles 3D est vide.');
+    }
+    for (const [modelId, entry] of modelEntries) {
+      if (!MODEL_FILE_RE.test(entry.file)) {
+        errors.push(
+          `Modèle 3D "${modelId}" : le fichier "${entry.file}" doit être un simple nom .glb dans public/media/models/.`,
+        );
+      }
+      if (!entry.label.trim() || !entry.scientificName.trim()) {
+        errors.push(`Modèle 3D "${modelId}" : label ou scientificName manquant.`);
+      }
+      if (!(entry.fallbackMediaId in bundle.mediaRegistry)) {
+        errors.push(
+          `Modèle 3D "${modelId}" : fallbackMediaId "${entry.fallbackMediaId}" absent du registre média.`,
+        );
+      }
+      if (!(entry.fallbackAspect > 0)) {
+        errors.push(`Modèle 3D "${modelId}" : fallbackAspect doit être > 0.`);
+      }
+      if (Object.keys(entry.anchors).length === 0) {
+        errors.push(`Modèle 3D "${modelId}" : aucune ancre anatomique définie.`);
+      }
+      for (const [anchorKey, pt] of Object.entries(entry.anchors)) {
+        if (pt.u < 0 || pt.u > 1 || pt.v < 0 || pt.v > 1) {
+          errors.push(`Modèle 3D "${modelId}" (${anchorKey}) : coordonnées (u, v) hors [0, 1].`);
+        }
+      }
+      if (
+        !entry.credit.method.trim() ||
+        !entry.credit.photoAuthor.trim() ||
+        !entry.credit.photoLicense.trim() ||
+        !entry.credit.photoSource.trim()
+      ) {
+        errors.push(`Modèle 3D "${modelId}" : métadonnées de crédit incomplètes.`);
+      }
+      if (
+        /\bvoir\s+cr[ée]dit/i.test(entry.credit.photoAuthor) ||
+        /\bvoir\s+cr[ée]dit/i.test(entry.credit.photoLicense)
+      ) {
+        errors.push(`Modèle 3D "${modelId}" : crédit placeholder détecté dans photoAuthor/photoLicense.`);
+      }
+      if (FORBIDDEN_LICENSE_RE.test(entry.credit.photoLicense)) {
+        errors.push(
+          `Modèle 3D "${modelId}" : licence "${entry.credit.photoLicense}" incompatible (NC/ND interdit).`,
+        );
+      }
+      if (entry.credit.photoSourceUrl && !entry.credit.photoSourceUrl.startsWith('https://')) {
+        errors.push(`Modèle 3D "${modelId}" : photoSourceUrl doit commencer par https://.`);
       }
     }
   }
@@ -638,6 +697,32 @@ export function validateContentBundle(bundle: ContentBundleToValidate): string[]
         if (bundle.audioRegistry && !hasAudio(game.config.instructionAudioId)) {
           errors.push(`Mini-jeu "${game.id}" : instructionAudioId "${game.config.instructionAudioId}" absent.`);
         }
+        if (bundle.audioRegistry && !hasAudio(game.config.viewer3dInstructionAudioId)) {
+          errors.push(
+            `Mini-jeu "${game.id}" : viewer3dInstructionAudioId "${game.config.viewer3dInstructionAudioId}" absent.`,
+          );
+        }
+        if (game.config.models3d.length === 0) {
+          errors.push(`Mini-jeu "${game.id}" : aucun modèle 3D configuré.`);
+        }
+        let total3dSpots = 0;
+        for (const modelSpec of game.config.models3d) {
+          const regEntry = bundle.modelRegistry?.[modelSpec.modelId];
+          if (bundle.modelRegistry && !regEntry) {
+            errors.push(`Mini-jeu "${game.id}" : modelId "${modelSpec.modelId}" absent de modelRegistry.`);
+          }
+          if (modelSpec.hotspots.length === 0) {
+            errors.push(`Mini-jeu "${game.id}" (${modelSpec.modelId}) : aucun repère 3D défini.`);
+          }
+          for (const spot of modelSpec.hotspots) {
+            total3dSpots += 1;
+            if (regEntry && !(spot.anchorKey in regEntry.anchors)) {
+              errors.push(
+                `Mini-jeu "${game.id}" (${modelSpec.modelId}) : ancre "${spot.anchorKey}" absente de modelRegistry.`,
+              );
+            }
+          }
+        }
         let totalSpots = 0;
         for (const spec of game.config.specimens) {
           if (!(spec.mediaId in bundle.mediaRegistry)) {
@@ -652,7 +737,7 @@ export function validateContentBundle(bundle: ContentBundleToValidate): string[]
         }
         for (const lvl of LEVELS) {
           const req = game.config.perLevel[lvl].requiredDiscoveries;
-          if (req < 1 || req > totalSpots) {
+          if (req < 1 || req > totalSpots || req > total3dSpots) {
             errors.push(`Mini-jeu "${game.id}" : requiredDiscoveries invalide (niv. ${lvl}).`);
           }
         }

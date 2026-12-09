@@ -1,5 +1,31 @@
 # Journal de recette — Mission Phyllium
 
+## Jalon 6B — Pipeline 3D PBR & Visionneuse anatomique 3D (Laboratoire d'observation)
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Three.js 0.187.0, Vitest 5.1.2, Google Chrome (SwiftShader WebGL via Playwright).
+- **1. Pipeline 3D photoréaliste (`npm run generate:models` + `src/content/modelRegistry.ts`) :**
+  - Génération locale depuis les photographies détourées de `public/media/photos/` (`scripts/generate-models.py`) avec fermeture étanche des bords foliaires, couture latérale soudée de l'œuf, cartes `normalMap`, hauteur/displacement et `ORM` (occlusion + rugosité non plastique) et planches QA dans `docs/models-qa/` :
+    - `phyllium-femelle.glb` : **332,1 Ko** (`9 366` sommets, `17 228` triangles, textures `485×660`, épaisseur/longueur `0,058`).
+    - `phyllium-male.glb` : **230,2 Ko** (`7 122` sommets, `12 684` triangles, textures `274×656`, épaisseur/longueur `0,036`).
+    - `phyllium-jeune.glb` : **322,1 Ko** (`9 000` sommets, `16 924` triangles, textures `412×580`, épaisseur/longueur `0,073`).
+    - `phyllium-oeuf.glb` : **230,8 Ko** (`5 016` sommets, `9 600` triangles, textures `512×448`, épaisseur/longueur `0,435`).
+    - **Total : 4 fichiers `.glb` (`1 115,2 Ko`)**, convention normalisée (`+Y` dorsal, `-Z` tête/opercule) permettant le remplacement transparent par tout `.glb` externe déposé dans `public/media/models/`.
+  - Crédits et métadonnées de provenance complets dans [`modelRegistry.ts`](src/content/modelRegistry.ts) et section **« Modèles 3D PBR et provenance »** dans [`EducatorsFoundationPage.tsx`](src/features/educators/EducatorsFoundationPage.tsx).
+- **2. Visionneuse anatomique 3D PBR (`Lazy-loading` + repli 2D + audio 100 % MP3) :**
+  - Moteur [`phylliumViewerEngine.ts`](src/core/three/phylliumViewerEngine.ts) isolé en import dynamique via [`AnatomyViewer3DCanvas.tsx`](src/features/activities/AnatomyViewer3DCanvas.tsx) et [`AnatomyViewer3D.tsx`](src/features/activities/AnatomyViewer3D.tsx), détecteur sans dépendance Three.js ([`webglSupport.ts`](src/core/three/webglSupport.ts)).
+  - Rendu muséum : `ACESFilmicToneMapping`, éclairage local `PMREMGenerator` sans requête réseau, ombres douces `PCFSoftShadowMap`, matériaux `MeshPhysicalMaterial` (légère translucidité et brillance foliaire mate sans effet plastique).
+  - Caméra orbitale 360° (`OrbitControls` souris/molette + 1 doigt/pincement + clavier), 4 vues rapides (`Dessus`, `Trois-quarts`, `Profil`, `Dessous`), sélection des 4 stades/sexes et 15 repères anatomiques cliquables reliés aux voix MP3 dans [`g12-laboratoire.ts`](src/content/modules/phyllium/games/g12-laboratoire.ts) (couvrant les 4 niveaux).
+  - Repli photo 2D automatique si WebGL est indisponible, intégration dans [`MagnifierLabActivity.tsx`](src/features/activities/MagnifierLabActivity.tsx) (modes `Visionneuse 3D (360°)` et `Loupe photo 2D (macro)`) et mise en avant sur [`GamesHubPage.tsx`](src/features/games/GamesHubPage.tsx).
+- **3. Contrôles qualité, poids PWA & captures multi-angles :**
+  - `npm run generate:models` : **OK** (`4` `.glb`, `1 115,2 Ko`).
+  - `npm run generate:audio` : **OK** — **`1 840` fichiers `.mp3`** (`39 405,5 Ko`, voix unique `fr-FR-VivienneMultilingualNeural`, `0 générés` / `1 840 déjà à jour` à la passe idempotente).
+  - `npm run lint && npm run typecheck` : **OK** (`0` erreur, `0` avertissement).
+  - `npm test` : **OK** — **12 fichiers / 53 tests réussis** (dont `audioCoverage.test.ts` à 100 %, `validate.test.ts` validant les 4 `.glb`, `Games.test.tsx` couvrant le mode 3D, repli 2D et loupe 2D, et `0` violation `axe-core`).
+  - `npm run build` : **OK** (`1,55 s`, zéro avertissement) — chunk lazy Three.js séparé `dist/assets/AnatomyViewer3DCanvas-LB25VK2w.js` (`654.62 kB`, gzip `164.18 kB`), `react-vendor-GbpU27Fv.js` (`258.60 kB`), bundle initial `index-BZeX62Yu.js` (`560.86 kB`, gzip `142.74 kB`), PWA Workbox `precache 507 entries (19284.18 KiB)` incluant les 4 `.glb` et règle `CacheFirst` `mission-phyllium-models-3d-v1`.
+  - `npm run screenshots` (`docs/screenshots/jalon-6b/`) : **10/10 captures** sous WebGL SwiftShader (`01` dorsal, `02` trois-quarts, `03` profil, `04` mâle, `05` jeune, `06` œuf, `07` smartphone `360×800`, `08` Mode Classe TNI, `09` loupe photo 2D, `10` hub `/jeux`), **`overflow=false`, `errors=0`, `external=0`**, toutes inspectées visuellement.
+  - Déploiement public Vercel : `https://mission-phyllium.vercel.app` (`GET /`, `/manifest.webmanifest`, `/sw.js`, `/media/models/phyllium-femelle.glb` → `200`).
+
 ## Passe corrective audio 100 % MP3 (voix unique Vivienne, avant Jalon 6B)
 
 - **Date de vérification :** 9 décembre 2026

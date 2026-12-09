@@ -302,15 +302,37 @@ describe('Bibliothèque ludique & Mini-jeux 1 à 12 (Jalon 6A)', () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('MagnifierLabActivity permet de zoomer, explorer les pastilles et valider la séance', async () => {
+  it('MagnifierLabActivity ouvre la visionneuse 3D (repli 2D sans WebGL), change de stade et permet aussi la loupe 2D', async () => {
     if (GAME_12.engine !== 'magnifier') throw new Error('GAME_12 magnifier config attendue');
     const user = userEvent.setup();
     const onComplete = vi.fn();
 
-    render(
+    const { container, unmount } = render(
       <MagnifierLabActivity config={GAME_12.config} level={1} seed={4} onComplete={onComplete} />,
     );
 
+    // En jsdom (WebGL indisponible), bascule propre sur le repli 2D
+    expect(container.querySelector('[data-viewer-mode="fallback-2d"]')).toBeInTheDocument();
+
+    // Exploration des repères 3D sur différents stades (Femelle -> Mâle -> Œuf)
+    await user.click(screen.getByRole('button', { name: /1\. Tête et courtes antennes/i }));
+    await user.click(screen.getByRole('button', { name: 'Mâle adulte' }));
+    await user.click(screen.getByRole('button', { name: /1\. Longues antennes du mâle/i }));
+    await user.click(screen.getByRole('button', { name: 'Œuf' }));
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Opercule, porte de sortie/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Terminer la séance d’observation/i }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // Bascule vers la loupe photo 2D et validation complète
+    const onComplete2d = vi.fn();
+    render(
+      <MagnifierLabActivity config={GAME_12.config} level={1} seed={4} onComplete={onComplete2d} />,
+    );
+    await user.click(screen.getByRole('button', { name: /Loupe photo 2D/i }));
     await user.click(screen.getByRole('button', { name: '4×' }));
 
     const spec = GAME_12.config.specimens[0]!;
@@ -323,6 +345,6 @@ describe('Bibliothèque ludique & Mini-jeux 1 à 12 (Jalon 6A)', () => {
     }
 
     await user.click(screen.getByRole('button', { name: /Terminer la séance d’observation/i }));
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete2d).toHaveBeenCalledTimes(1);
   });
 });

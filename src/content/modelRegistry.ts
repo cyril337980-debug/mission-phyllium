@@ -16,38 +16,13 @@
  * Les modèles fournis sont générés par `npm run generate:models` (scripts/generate-models.py)
  * à partir des photographies libres de `public/media/photos/` (voir crédits ci-dessous).
  */
+import type { ModelAnchor, ModelEntry as BaseModelEntry } from '@/core/content/types';
 import type { MediaId } from './mediaRegistry';
 
 export type ModelId = 'phyllium-femelle' | 'phyllium-male' | 'phyllium-jeune' | 'phyllium-oeuf';
 
-export interface ModelAnchor {
-  u: number;
-  v: number;
-}
-
-export interface ModelEntry {
-  /** Fichier dans `public/media/models/`. */
-  file: string;
-  /** Nom court affiché sur le sélecteur de stade/sexe. */
-  label: string;
-  /** Nom scientifique affiché sous le modèle. */
-  scientificName: string;
-  /** Photo locale utilisée en repli 2D (WebGL indisponible) et source des textures. */
-  fallbackMediaId: MediaId;
-  /** Ratio largeur/hauteur de la photo de repli 2D (pour positionner les repères). */
-  fallbackAspect: number;
-  /** Matériau foliaire légèrement translucide (phasmes) ou minéral/chorion (œuf). */
-  foliage: boolean;
-  /** Repères anatomiques cliquables (coordonnées dorsales normalisées). */
-  anchors: Record<string, ModelAnchor>;
-  /** Provenance du modèle (affichée dans l'espace Adultes). */
-  credit: {
-    method: string;
-    photoAuthor: string;
-    photoLicense: string;
-    photoSource: string;
-  };
-}
+export type { ModelAnchor };
+export type ModelEntry = BaseModelEntry<MediaId>;
 
 export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
   'phyllium-femelle': {
@@ -59,9 +34,9 @@ export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
     foliage: true,
     anchors: {
       tete: { u: 0.4, v: 0.27 },
-      'pattes-avant': { u: 0.315, v: 0.19 },
+      'pattes-avant': { u: 0.52, v: 0.17 },
       'pattes-milieu': { u: 0.226, v: 0.396 },
-      nervure: { u: 0.426, v: 0.628 },
+      nervure: { u: 0.44, v: 0.51 },
       taches: { u: 0.37, v: 0.67 },
       profil: { u: 0.616, v: 0.74 },
     },
@@ -70,6 +45,8 @@ export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
       photoAuthor: 'Doublebears',
       photoLicense: 'CC BY-SA 4.0',
       photoSource: 'Wikimedia Commons',
+      photoSourceUrl:
+        'https://commons.wikimedia.org/wiki/File:%E8%8F%B2%E5%BE%8B%E8%B3%93%E8%91%89%E4%97%9B%E9%9B%8C%E8%9F%B2.jpg',
     },
   },
   'phyllium-male': {
@@ -90,6 +67,8 @@ export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
       photoAuthor: 'Doublebears',
       photoLicense: 'CC BY-SA 4.0',
       photoSource: 'Wikimedia Commons',
+      photoSourceUrl:
+        'https://commons.wikimedia.org/wiki/File:%E8%8F%B2%E5%BE%8B%E8%B3%93%E8%91%89%E4%97%9B%E9%9B%84%E8%9F%B2.jpg',
     },
   },
   'phyllium-jeune': {
@@ -100,15 +79,17 @@ export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
     fallbackAspect: 392 / 560,
     foliage: true,
     anchors: {
-      tete: { u: 0.4, v: 0.18 },
-      lobes: { u: 0.245, v: 0.445 },
+      tete: { u: 0.41, v: 0.22 },
+      lobes: { u: 0.32, v: 0.43 },
       abdomen: { u: 0.7, v: 0.65 },
     },
     credit: {
       method: 'Modèle 3D généré automatiquement (generate:models) depuis la photographie détourée',
-      photoAuthor: 'voir crédit de la photo « Jeune phasme feuille détouré »',
-      photoLicense: 'voir crédits photos',
+      photoAuthor: 'Doublebears',
+      photoLicense: 'CC BY-SA 4.0',
       photoSource: 'Wikimedia Commons',
+      photoSourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Phyllium_monteithi_nymph_male_female.jpg',
     },
   },
   'phyllium-oeuf': {
@@ -127,6 +108,7 @@ export const MODEL_REGISTRY: Record<ModelId, ModelEntry> = {
       photoAuthor: 'Drägüs',
       photoLicense: 'Domaine public',
       photoSource: 'Wikimedia Commons',
+      photoSourceUrl: 'https://commons.wikimedia.org/wiki/File:Pulchriphyllium_giganteum_-_eggs.jpg',
     },
   },
 };

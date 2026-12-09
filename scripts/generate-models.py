@@ -304,11 +304,6 @@ class LeafSpec:
 def phasm_materials(builder: GlbBuilder, dorsal_tex: int, ventral_tex: int, normal_tex: int, orm_tex: int) -> None:
     common_ext = {
         'KHR_materials_ior': {'ior': 1.45},
-        'KHR_materials_volume': {
-            'thicknessFactor': 0.004,
-            'attenuationDistance': 0.02,
-            'attenuationColor': [0.62, 0.82, 0.32],
-        },
     }
     builder.materials.append({
         'name': 'cuticule-dorsale',
@@ -325,9 +320,8 @@ def phasm_materials(builder: GlbBuilder, dorsal_tex: int, ventral_tex: int, norm
         'doubleSided': False,
         'extensions': {
             **common_ext,
-            'KHR_materials_sheen': {'sheenColorFactor': [0.42, 0.55, 0.3], 'sheenRoughnessFactor': 0.55},
-            'KHR_materials_clearcoat': {'clearcoatFactor': 0.14, 'clearcoatRoughnessFactor': 0.42},
-            'KHR_materials_transmission': {'transmissionFactor': 0.08},
+            'KHR_materials_sheen': {'sheenColorFactor': [0.42, 0.55, 0.3], 'sheenRoughnessFactor': 0.65},
+            'KHR_materials_clearcoat': {'clearcoatFactor': 0.08, 'clearcoatRoughnessFactor': 0.56},
         },
     })
     builder.materials.append({
@@ -345,8 +339,7 @@ def phasm_materials(builder: GlbBuilder, dorsal_tex: int, ventral_tex: int, norm
         'doubleSided': False,
         'extensions': {
             **common_ext,
-            'KHR_materials_sheen': {'sheenColorFactor': [0.5, 0.6, 0.38], 'sheenRoughnessFactor': 0.7},
-            'KHR_materials_transmission': {'transmissionFactor': 0.12},
+            'KHR_materials_sheen': {'sheenColorFactor': [0.5, 0.6, 0.38], 'sheenRoughnessFactor': 0.74},
         },
     })
 
@@ -372,12 +365,15 @@ def build_leaf_insect(spec: LeafSpec) -> dict:
     chroma = rgb.max(-1) - rgb.min(-1)
     brown = smoothstep(0.0, 40.0, r - g)  # marges et taches brunes plus mates
     spec_high = smoothstep(200.0, 240.0, lum) * smoothstep(60.0, 25.0, chroma)
-    rough = 0.52 + 0.24 * brown - 0.16 * spec_high + 0.06 * h
-    rough = np.clip(rough, 0.3, 0.9)
+    rough = 0.56 + 0.24 * brown - 0.12 * spec_high + 0.06 * h
+    rough = np.clip(rough, 0.42, 0.92)
     cavity = np.clip(-ndimage.gaussian_filter(h, 1.2), 0.0, 1.0)
     dist = ndimage.distance_transform_edt(mask)
     edge_ao = 0.88 + 0.12 * smoothstep(0.0, 6.0, dist)
     ao = np.clip((1.0 - 0.38 * cavity) * edge_ao, 0.45, 1.0)
+    orm_keep = ndimage.binary_dilation(mask, iterations=4)
+    ao = np.where(orm_keep, ao, 1.0)
+    rough = np.where(orm_keep, rough, 0.68)
     orm = np.stack([ao * 255.0, rough * 255.0, np.zeros_like(ao)], -1)
 
     alpha_u8 = (alpha * 255.0).astype(np.uint8)
@@ -411,14 +407,15 @@ def build_leaf_insect(spec: LeafSpec) -> dict:
             cell_used[j, i] = cover[rows[j]:rows[j + 1] + 1, cols[i]:cols[i + 1] + 1].max() > 0.02
 
     d = ndimage.gaussian_filter(dist, 1.0)
+    edge_taper = smoothstep(0.0, 2.5, dist)
     core = d > 0.45 * d.max()
     cx = float(np.mean(np.where(core)[1])) if core.any() else W / 2
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     body = smoothstep(0.02 * L, 0.07 * L, d)
-    dorsal_h = spec.dorsal_thickness * L * (1.0 - np.exp(-d / (0.035 * L)))
-    ridge = spec.ridge * L * np.exp(-(((xx - cx) / (0.022 * W)) ** 2)) * body
-    micro = 0.0022 * L * ndimage.gaussian_filter(h, 1.0) * smoothstep(1.0, 5.0, d)
-    ventral_h = -spec.ventral_thickness * L * (1.0 - np.exp(-d / (0.05 * L)))
+    dorsal_h = spec.dorsal_thickness * L * (1.0 - np.exp(-d / (0.035 * L))) * edge_taper
+    ridge = spec.ridge * L * np.exp(-(((xx - cx) / (0.022 * W)) ** 2)) * body * edge_taper
+    micro = 0.0022 * L * ndimage.gaussian_filter(h, 1.0) * smoothstep(1.0, 5.0, d) * edge_taper
+    ventral_h = -spec.ventral_thickness * L * (1.0 - np.exp(-d / (0.05 * L))) * edge_taper
     # Galbe : bords légèrement retombants et cambrure longitudinale douce
     galbe = -spec.cup * L * ((xx - cx) / (W / 2)) ** 2 - spec.arch * L * ((yy - H * 0.55) / (H / 2)) ** 2
     galbe = ndimage.gaussian_filter(galbe, 2.0)
@@ -456,10 +453,10 @@ def build_leaf_insect(spec: LeafSpec) -> dict:
     n_bot = vertex_normals(pos_bot, tri_bot)
 
     builder = GlbBuilder()
-    t_dorsal = builder.add_texture(webp_bytes(dorsal_rgba, 90))
-    t_ventral = builder.add_texture(webp_bytes(ventral_rgba, 86))
-    t_normal = builder.add_texture(webp_bytes(normal, 92))
-    t_orm = builder.add_texture(webp_bytes(np.clip(orm, 0, 255), 88))
+    t_dorsal = builder.add_texture(webp_bytes(dorsal_rgba, 84))
+    t_ventral = builder.add_texture(webp_bytes(ventral_rgba, 78))
+    t_normal = builder.add_texture(webp_bytes(normal, 86))
+    t_orm = builder.add_texture(webp_bytes(np.clip(orm, 0, 255), 80))
     phasm_materials(builder, t_dorsal, t_ventral, t_normal, t_orm)
     prims = [
         Primitive(pos_top, n_top, uv, tri_top, 0),
@@ -528,11 +525,23 @@ def unwrap_tile(rgb: np.ndarray, mask: np.ndarray, rows_out: int, cols_out: int,
 def build_egg() -> dict:
     rgb = np.asarray(Image.open(PHOTOS_DIR / 'phyllium-oeuf.webp').convert('RGB')).astype(np.float32)
     left, right = egg_masks(rgb)
-    rows_out, cols_out = 512, 320
+    rows_out, cols_out = 448, 256
     front = unwrap_tile(rgb, right, rows_out, cols_out, mirror=False)
     back = unwrap_tile(rgb, left, rows_out, cols_out, mirror=True)
     # harmonisation douce des teintes (même ponte, deux clichés)
     back = back * (front.reshape(-1, 3).mean(0) / (back.reshape(-1, 3).mean(0) + 1e-3))
+    # Transition douce sur les bords latéraux partagés (x- et x+) pour éviter toute couture visible
+    blend_w = 10
+    w_edge = np.linspace(0.5, 1.0, blend_w, dtype=np.float32)[None, :, None]
+    front_l = front[:, :blend_w].copy()
+    back_l = back[:, :blend_w].copy()
+    front[:, :blend_w] = front_l * w_edge + back_l * (1.0 - w_edge)
+    back[:, :blend_w] = back_l * w_edge + front_l * (1.0 - w_edge)
+    w_right = np.linspace(1.0, 0.5, blend_w, dtype=np.float32)[None, :, None]
+    front_r = front[:, -blend_w:].copy()
+    back_r = back[:, -blend_w:].copy()
+    front[:, -blend_w:] = front_r * w_right + back_r * (1.0 - w_right)
+    back[:, -blend_w:] = back_r * w_right + front_r * (1.0 - w_right)
     atlas = np.concatenate([front, back], 1)
     atlas = np.clip(atlas, 0, 255)
     full = np.ones(atlas.shape[:2], bool)
@@ -540,15 +549,15 @@ def build_egg() -> dict:
     normal = normal_map_from_height(h, strength=3.2)
     lum = luma_of(atlas)
     spec_high = smoothstep(150.0, 210.0, lum)
-    rough = np.clip(0.72 - 0.25 * spec_high + 0.08 * h, 0.35, 0.95)
+    rough = np.clip(0.72 - 0.22 * spec_high + 0.08 * h, 0.4, 0.95)
     ao = np.clip(1.0 - 0.45 * np.clip(-ndimage.gaussian_filter(h, 1.5), 0, 1), 0.4, 1.0)
     orm = np.stack([ao * 255, rough * 255, np.zeros_like(ao)], -1)
 
     # Profil réel (largeur par rangée) de l'œuf de droite
     y0, y1, xl, xr = row_spans(right)
     length_px = float(y1 - y0)
-    n_rows = 150
-    n_seg = 128
+    n_rows = 76
+    n_seg = 64
     t = np.linspace(0.0, 1.0, n_rows)
     k = np.clip(np.round(t * (len(xl) - 1)).astype(int), 0, len(xl) - 1)
     half = (xr[k] - xl[k]) / 2.0
@@ -566,15 +575,16 @@ def build_egg() -> dict:
         return ndimage.map_coordinates(hs, [[v * (hs.shape[0] - 1)], [u * (hs.shape[1] - 1)]], order=1)[0]
 
     grids = []
+    gutter = 0.004
     for side in (0, 1):  # 0 = dessus (face photographiée), 1 = dessous (revers)
         idx_grid = np.zeros((n_rows, len(phi)), np.int64)
         for j in range(n_rows):
             for i, p in enumerate(phi):
                 ang = p if side == 0 else -p
                 s = (1.0 - np.cos(p)) / 2.0  # 0 à gauche (x-), 1 à droite (x+)
-                u = s * 0.5 if side == 0 else 0.5 + s * 0.5
+                u = gutter + s * (0.5 - 2 * gutter) if side == 0 else 0.5 + gutter + s * (0.5 - 2 * gutter)
                 v = t[j]
-                disp = 1.0 + 0.035 * sample_h(u, v) * np.sin(np.pi * t[j]) ** 0.5
+                disp = 1.0 + 0.035 * sample_h(u, v) * (np.sin(np.pi * t[j]) ** 0.5) * np.sin(p)
                 x = -np.cos(p) * half[j] * disp
                 y = np.sin(ang) * depth[j] * disp
                 idx_grid[j, i] = len(pos)
@@ -606,9 +616,9 @@ def build_egg() -> dict:
     normals = acc[inv]
 
     builder = GlbBuilder()
-    t_col = builder.add_texture(webp_bytes(atlas.astype(np.uint8), 88))
-    t_nrm = builder.add_texture(webp_bytes(normal, 92))
-    t_orm = builder.add_texture(webp_bytes(np.clip(orm, 0, 255), 88))
+    t_col = builder.add_texture(webp_bytes(atlas.astype(np.uint8), 82))
+    t_nrm = builder.add_texture(webp_bytes(normal, 86))
+    t_orm = builder.add_texture(webp_bytes(np.clip(orm, 0, 255), 80))
     builder.materials.append({
         'name': 'chorion',
         'pbrMetallicRoughness': {
@@ -622,7 +632,7 @@ def build_egg() -> dict:
         'alphaMode': 'OPAQUE',
         'doubleSided': False,
         'extensions': {
-            'KHR_materials_sheen': {'sheenColorFactor': [0.35, 0.22, 0.12], 'sheenRoughnessFactor': 0.8},
+            'KHR_materials_sheen': {'sheenColorFactor': [0.35, 0.22, 0.12], 'sheenRoughnessFactor': 0.85},
             'KHR_materials_ior': {'ior': 1.5},
         },
     })
@@ -679,9 +689,9 @@ def write_qa_board(key: str, title: str, albedo, ventral, normal, h, orm) -> Non
 def main() -> None:
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     specs = [
-        LeafSpec('phyllium-femelle', 'phyllium-sprite-femelle.webp', 'Femelle adulte (Phyllium philippinicum)', 4, 0.016, 0.010, 0.0045, 0.030, 0.022),
+        LeafSpec('phyllium-femelle', 'phyllium-sprite-femelle.webp', 'Femelle adulte (Phyllium philippinicum)', 5, 0.016, 0.010, 0.0045, 0.030, 0.022),
         LeafSpec('phyllium-male', 'phyllium-sprite-male.webp', 'Mâle adulte (Phyllium philippinicum)', 4, 0.012, 0.008, 0.0035, 0.020, 0.018),
-        LeafSpec('phyllium-jeune', 'phyllium-sprite-jeune.webp', 'Jeune (nymphe, Phyllium monteithi, espèce voisine)', 4, 0.014, 0.009, 0.004, 0.028, 0.020),
+        LeafSpec('phyllium-jeune', 'phyllium-sprite-jeune.webp', 'Jeune (nymphe, Phyllium monteithi, espèce voisine)', 5, 0.014, 0.009, 0.004, 0.028, 0.020),
     ]
     report = [build_leaf_insect(s) for s in specs]
     report.append(build_egg())

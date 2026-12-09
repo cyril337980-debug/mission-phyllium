@@ -15,6 +15,7 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { CheckIcon } from '@/design-system/components/Icons';
 import { ListenButton } from '@/design-system/components/ListenButton';
+import { AnatomyViewer3D } from './AnatomyViewer3D';
 
 export interface MagnifierLabActivityProps {
   config: MagnifierLabConfig;
@@ -39,6 +40,7 @@ export function MagnifierLabActivity({
   const rules = config.perLevel[level];
   const initialSpecIndex = seed ? seed % config.specimens.length : 0;
 
+  const [labMode, setLabMode] = useState<'3d' | '2d'>('3d');
   const [specimen, setSpecimen] = useState<MagnifierSpecimenConfig>(
     () => config.specimens[initialSpecIndex] ?? config.specimens[0]!,
   );
@@ -55,7 +57,14 @@ export function MagnifierLabActivity({
 
   const mediaEntry = MEDIA_REGISTRY[specimen.mediaId as MediaId];
   const photoSrc = `./media/photos/${mediaEntry.photo}`;
-  const instructionText = pickForLevel(config.instruction, level);
+  const instructionText =
+    labMode === '3d'
+      ? pickForLevel(config.viewer3dInstruction, level)
+      : pickForLevel(config.instruction, level);
+  const instructionAudioId =
+    labMode === '3d'
+      ? resolveLevelAudioId(config.viewer3dInstructionAudioId, level)
+      : resolveLevelAudioId(config.instructionAudioId, level);
   const activeSpot =
     specimen.hotspots.find((h) => h.id === activeSpotId) ?? specimen.hotspots[0]!;
   const activeObservation = pickForLevel(activeSpot.observation, level);
@@ -64,12 +73,15 @@ export function MagnifierLabActivity({
     : undefined;
   const quotaReached = discoveredKeys.length >= rules.requiredDiscoveries;
 
+  const recordDiscovery = (key: string) => {
+    setDiscoveredKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  };
+
   const selectHotspot = (spot: MagnifierHotspotConfig) => {
     setActiveSpotId(spot.id);
     setLensPos({ xPct: spot.xPct, yPct: spot.yPct });
     setLensActive(true);
-    const fullKey = `${specimen.id}:${spot.id}`;
-    setDiscoveredKeys((prev) => (prev.includes(fullKey) ? prev : [...prev, fullKey]));
+    recordDiscovery(`2d:${specimen.id}:${spot.id}`);
     if (soundEffects) ambientAudio.playSoftChime();
     const obsText = pickForLevel(spot.observation, level);
     if (autoRead && voiceEnabled) {
@@ -143,13 +155,60 @@ export function MagnifierLabActivity({
             {instructionText}
           </h2>
         </div>
-        <ListenButton
-          text={instructionText}
-          audioId={resolveLevelAudioId(config.instructionAudioId, level)}
-        />
+        <ListenButton text={instructionText} audioId={instructionAudioId} />
       </div>
 
-      {/* Sélecteur des 4 planches photographiques + contrôles de loupe */}
+      {/* Sélecteur de poste du laboratoire : Visionneuse 3D (360°) ou Loupe photo 2D */}
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Choisir l’outil d’observation du laboratoire"
+      >
+        <button
+          type="button"
+          aria-pressed={labMode === '3d'}
+          onClick={() => {
+            setLabMode('3d');
+            if (soundEffects) ambientAudio.playSoftTap();
+          }}
+          className={`min-h-[var(--target-min)] rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            labMode === '3d'
+              ? 'border-forest bg-forest text-paper shadow-sm'
+              : 'border-sage bg-paper text-forest hover:bg-sage-tint'
+          }`}
+        >
+          Visionneuse 3D (360°)
+        </button>
+        <button
+          type="button"
+          aria-pressed={labMode === '2d'}
+          onClick={() => {
+            setLabMode('2d');
+            if (soundEffects) ambientAudio.playSoftTap();
+          }}
+          className={`min-h-[var(--target-min)] rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            labMode === '2d'
+              ? 'border-forest bg-forest text-paper shadow-sm'
+              : 'border-sage bg-paper text-forest hover:bg-sage-tint'
+          }`}
+        >
+          Loupe photo 2D (macro)
+        </button>
+      </div>
+
+      {labMode === '3d' ? (
+        <AnatomyViewer3D
+          config={config}
+          level={level}
+          discoveredKeys={discoveredKeys}
+          onDiscoverKey={recordDiscovery}
+          quotaReached={quotaReached}
+          requiredDiscoveries={rules.requiredDiscoveries}
+          onComplete={onComplete}
+        />
+      ) : (
+        <>
+          {/* Sélecteur des 4 planches photographiques + contrôles de loupe */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="flex flex-wrap items-center gap-2"
@@ -266,7 +325,7 @@ export function MagnifierLabActivity({
 
             {/* Pastilles d'observation cliquables sur la planche */}
             {specimen.hotspots.map((spot, idx) => {
-              const discovered = discoveredKeys.includes(`${specimen.id}:${spot.id}`);
+              const discovered = discoveredKeys.includes(`2d:${specimen.id}:${spot.id}`);
               const active = spot.id === activeSpot.id;
               return (
                 <button
@@ -381,7 +440,7 @@ export function MagnifierLabActivity({
             </p>
             <div className="flex flex-wrap gap-2">
               {specimen.hotspots.map((spot, idx) => {
-                const discovered = discoveredKeys.includes(`${specimen.id}:${spot.id}`);
+                const discovered = discoveredKeys.includes(`2d:${specimen.id}:${spot.id}`);
                 const active = spot.id === activeSpot.id;
                 return (
                   <button
@@ -422,6 +481,8 @@ export function MagnifierLabActivity({
           )}
         </div>
       </div>
+        </>
+      )}
     </Card>
   );
 }
