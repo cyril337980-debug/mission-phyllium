@@ -75,6 +75,7 @@ export function MagnifierLabActivity({
 
   const recordDiscovery = (key: string) => {
     setDiscoveredKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    useAppStore.getState().recordLabObservation(key);
   };
 
   const selectHotspot = (spot: MagnifierHotspotConfig) => {

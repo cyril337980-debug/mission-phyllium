@@ -1,5 +1,22 @@
 # Journal de recette — Mission Phyllium
 
+## Jalon 8 & Correctifs Terrarium 3D — Carnet de naturaliste, 5 Badges, Diplôme A4 & Finalisation
+
+- **Date de vérification :** 9 décembre 2026
+- **Environnement :** Node.js v22.23.5, Vite 8.4.2, React 19.3.1, TypeScript 6.0.3, Three.js 0.187.0, Vitest 5.1.2, Google Chrome (SwiftShader WebGL via Playwright).
+- **1. Correctifs visuels du Terrarium 3D ([`terrariumEngine.ts`](src/core/three/terrariumEngine.ts)) :**
+  - **Positionnement anatomique sans intersection :** femelle, mâle et nymphe sont chacun ancrés sur un perchoir foliaire dédié (pétiole latéral + large feuille de ronce), pattes posées sur le limbe (`restOnY0 = true`) et balancement mimétique sur place sans jamais traverser les cylindres des tiges principales.
+  - **Buisson de ronce densifié :** ajout de 2 rameaux latéraux (6 tiges au total) et multiplication des feuilles dentées orientées naturellement pour offrir un véritable buisson de camouflage.
+  - **Mousse organique naturelle :** remplacement des disques plats par des coussins de mousse irréguliers, bosselés, texturés (`createMossTextures`, `normalMap`, `roughnessMap`) avec lobes satellites fondus dans le substrat et les écorces ; les œufs reposent directement sur le coussin de mousse du sol (`eggMossSurfaceY`).
+- **2. Carnet de naturaliste (`/carnet`), Badges & Diplôme A4 (`/carnet/diplome`) :**
+  - **Carnet centralisé ([`NotebookFoundationPage.tsx`](src/features/foundation/NotebookFoundationPage.tsx)) :** tableau de bord persistant (`localStorage` via [`appStore.ts`](src/core/storage/appStore.ts)) réunissant missions guidées (`0–8`), observations validées dans le Laboratoire 3D (`recordLabObservation`), défis réussis dans le Terrarium 3D, mini-jeux et quiz, fiches découvertes et saisie du prénom de l’élève.
+  - **5 badges pédagogiques ([`badges.ts`](src/core/progress/badges.ts), [`BadgeEmblem.tsx`](src/features/foundation/BadgeEmblem.tsx)) :** *Observateur de phyllies*, *Soigneur du vivarium*, *Expert du camouflage*, *Maître du cycle de vie* et *Naturaliste accompli*, avec critères explicites, emblèmes SVG et clips audio MP3 (`fr-FR-VivienneMultilingualNeural`).
+  - **Diplôme imprimable A4 ([`DiplomaPage.tsx`](src/features/foundation/DiplomaPage.tsx), [`print.css`](src/design-system/print.css)) :** vue dédiée affichant le prénom de l’élève, la date, la synthèse des acquis, les badges obtenus, le cachet « Mission Phyllium — Apprenti Naturaliste », le bouton « Imprimer / Enregistrer en PDF » et le masquage complet de la navigation et des boutons sous `@media print`.
+- **3. Vérifications finales :**
+  - `npm run generate:audio` : 100 % des clips MP3 générés et couverts (`fr-FR-VivienneMultilingualNeural`).
+  - `npm run lint && npm run typecheck && npm test && npm run build` : validés en une passe finale.
+  - `npm run screenshots` (`docs/screenshots/jalon-8/`) : 4 captures ciblées (Terrarium 3D corrigé, Carnet PC, Badges mobile `360×800`, Diplôme A4).
+
 ## Jalon 7B — Refonte photoréaliste PBR du Terrarium 3D & corrections UX/responsive
 
 - **Date de vérification :** 9 décembre 2026

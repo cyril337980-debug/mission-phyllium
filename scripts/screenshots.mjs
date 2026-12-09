@@ -5,13 +5,52 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(rootDir, 'docs/screenshots/jalon-7b');
+const outDir = resolve(rootDir, 'docs/screenshots/jalon-8');
 const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+const SEEDED_STATE = JSON.stringify({
+  version: 1,
+  state: {
+    level: 2,
+    settings: {
+      ambientSound: false,
+      soundEffects: true,
+      voiceEnabled: true,
+      autoRead: true,
+      autoReadCustomized: false,
+      reducedMotion: false,
+      classMode: false,
+      voiceUri: null,
+    },
+    progress: {
+      completedMissions: ['m1-camouflage', 'm3-anatomie', 'm4-cycle-vie'],
+      discoveries: ['disc-camouflage-feuille', 'disc-anatomie-phasme', 'disc-cycle-et-mue'],
+      labObservations: [
+        '3d:phyllium-femelle:tete',
+        '3d:phyllium-femelle:thorax',
+        '3d:phyllium-femelle:abdomen',
+      ],
+      badges: [
+        'badge-observateur-phyllies',
+        'badge-soigneur-vivarium',
+        'badge-expert-camouflage',
+        'badge-maitre-cycle-vie',
+        'badge-naturaliste-accompli',
+      ],
+      gamesPlayed: {
+        'terrarium-3d': 1,
+        'g1-cherche-trouve': 1,
+        'g10-vrai-faux': 1,
+      },
+      childFirstName: 'Camille',
+    },
+  },
+});
+
 const VIEWPORTS = [
   {
-    name: '01-terrarium-3d-ensemble-pc-1366x768.png',
+    name: '01-terrarium-3d-corrige-pc-1366x768.png',
     width: 1366,
     height: 768,
     path: '/#/terrarium',
@@ -20,63 +59,25 @@ const VIEWPORTS = [
     expectedCamera: 'overview',
   },
   {
-    name: '02-terrarium-3d-branche-camouflage-pc-1366x768.png',
+    name: '02-carnet-naturaliste-pc-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
-    cameraButton: 'Branche & camouflage',
-    expectedCamera: 'branch',
+    path: '/#/carnet',
+    seedProgress: true,
   },
   {
-    name: '03-terrarium-3d-revelation-brume-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
-    toggleReveal: true,
-    triggerMist: true,
-  },
-  {
-    name: '04-terrarium-3d-defi-soigneur-tablette-1020x768.png',
-    width: 1020,
-    height: 768,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
-    challengeMode: true,
-    toggleReveal: true,
-  },
-  {
-    name: '05-terrarium-3d-oeufs-substrat-tablette-800x1024.png',
-    width: 800,
-    height: 1024,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
-    cameraButton: 'Substrat & œufs',
-    expectedCamera: 'oeuf',
-    lifecycleButton: '1. Ponte',
-  },
-  {
-    name: '06-terrarium-3d-smartphone-360x800.png',
+    name: '03-badges-carnet-mobile-360x800.png',
     width: 360,
     height: 800,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
+    path: '/#/carnet',
+    seedProgress: true,
   },
   {
-    name: '07-terrarium-3d-mode-classe-1366x768.png',
+    name: '04-diplome-a4-pc-1366x768.png',
     width: 1366,
     height: 768,
-    path: '/#/terrarium',
-    waitTerrariumWebGL: true,
-    classMode: true,
-    toggleReveal: true,
-  },
-  {
-    name: '08-jeux-hub-pc-1366x768.png',
-    width: 1366,
-    height: 768,
-    path: '/#/jeux',
+    path: '/#/carnet/diplome',
+    seedProgress: true,
   },
 ];
 
@@ -116,6 +117,12 @@ try {
     });
     const page = await context.newPage();
 
+    if (vp.seedProgress) {
+      await page.addInitScript((serialized) => {
+        window.localStorage.setItem('mission-phyllium:state', serialized);
+      }, SEEDED_STATE);
+    }
+
     const consoleErrors = [];
     const pageErrors = [];
     const externalUrls = [];
@@ -136,11 +143,6 @@ try {
     await page.goto(`${BASE_URL}${vp.path}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
 
-    if (vp.classMode) {
-      await page.getByRole('button', { name: /Activer le mode Classe TNI/i }).click();
-      await page.waitForFunction(() => document.documentElement.dataset.classMode === 'true');
-    }
-
     if (vp.waitTerrariumWebGL) {
       const fallbackCount = await page.locator('[data-terrarium-mode="fallback-2d"]').count();
       if (fallbackCount > 0) {
@@ -150,10 +152,6 @@ try {
       await page.waitForSelector('[data-terrarium-mode="webgl"][data-terrarium-ready="true"]', {
         timeout: 20000,
       });
-
-      if (vp.challengeMode) {
-        await page.getByRole('button', { name: /Défi camouflage & Soigneur/i }).click();
-      }
 
       if (vp.cameraButton) {
         await page.getByRole('button', { name: vp.cameraButton, exact: true }).click();
@@ -165,23 +163,7 @@ try {
         }
       }
 
-      if (vp.lifecycleButton) {
-        await page.getByRole('button', { name: vp.lifecycleButton, exact: true }).click();
-      }
-
-      if (vp.toggleReveal) {
-        await page.getByRole('button', { name: /Mode Camouflage \/ Révélation/i }).click();
-        await page.waitForSelector('[data-terrarium-mode="webgl"][data-terrarium-reveal="true"]', {
-          timeout: 5000,
-        });
-      }
-
-      if (vp.triggerMist) {
-        await page.getByRole('button', { name: /Brumiser les feuilles/i }).click();
-      }
-
-      // Laisse la caméra (~480 ms) + particules de brumisation se stabiliser
-      await page.waitForTimeout(750);
+      await page.waitForTimeout(700);
       await page.evaluate(
         () =>
           new Promise((resolveRaf) =>
@@ -239,4 +221,4 @@ if (issues.length > 0) {
   console.error('Des problèmes ont été détectés:', JSON.stringify(issues, null, 2));
   process.exit(1);
 }
-console.log('Toutes les captures Jalon 7 (8 écrans, Terrarium 3D multi-angles & mode révélation inclus) ont réussi sans erreur ni débordement.');
+console.log('Toutes les captures Jalon 8 (4 écrans ciblés : Terrarium corrigé, Carnet, Badges, Diplôme A4) ont réussi sans erreur ni débordement.');

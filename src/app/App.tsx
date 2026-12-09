@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { AdultGuard } from '@/features/educators/AdultGuard';
 import { EducatorsFoundationPage } from '@/features/educators/EducatorsFoundationPage';
+import { DiplomaPage } from '@/features/foundation/DiplomaPage';
 import { NotebookFoundationPage } from '@/features/foundation/NotebookFoundationPage';
 import { GameRunnerPage } from '@/features/games/GameRunnerPage';
 import { GamesHubPage } from '@/features/games/GamesHubPage';
@@ -21,6 +22,7 @@ export function App() {
         <Route path="/jeux/:gameId" element={<GameRunnerPage />} />
         <Route path="/terrarium" element={<TerrariumPage />} />
         <Route path="/carnet" element={<NotebookFoundationPage />} />
+        <Route path="/carnet/diplome" element={<DiplomaPage />} />
         <Route
           path="/adultes"
           element={

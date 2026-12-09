@@ -108,7 +108,9 @@ export function AnatomyViewer3D({
 
   const handleSelectHotspot = (spot: Lab3DHotspotConfig) => {
     setActiveSpotId(spot.id);
-    onDiscoverKey(`3d:${modelId}:${spot.id}`);
+    const key = `3d:${modelId}:${spot.id}`;
+    onDiscoverKey(key);
+    useAppStore.getState().recordLabObservation(key);
     if (spot.focusAngle && useWebGL) {
       setAnglePreset(spot.focusAngle);
       setPresetTrigger((n) => n + 1);

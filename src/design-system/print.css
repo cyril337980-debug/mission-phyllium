@@ -1,6 +1,6 @@
 @page {
   size: A4 portrait;
-  margin: 16mm;
+  margin: 14mm;
 }
 
 .print-only {
@@ -14,6 +14,8 @@
     color: #1A2B21 !important;
     font-size: 11pt !important;
     line-height: 1.45 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   body::before {
@@ -24,7 +26,8 @@
   nav,
   aside,
   header.app-header,
-  footer.app-footer {
+  footer.app-footer,
+  button {
     display: none !important;
   }
 
@@ -40,6 +43,11 @@
     margin: 0 !important;
     width: 100% !important;
     max-width: none !important;
+  }
+
+  .diploma-sheet {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .print-keep {

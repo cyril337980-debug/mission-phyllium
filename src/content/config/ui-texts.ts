@@ -105,12 +105,12 @@ export const HOME_TEXTS = {
       id: 'notebook',
       to: '/carnet',
       title: 'Mon carnet de naturaliste',
-      badge: 'Collection & diplôme · Jalon 8',
+      badge: 'Collection, 5 badges & diplôme A4',
       summary: {
         1: 'Mes images et mon diplôme.',
-        2: 'Toutes tes découvertes, tes 6 badges et ton diplôme imprimable.',
+        2: 'Toutes tes découvertes, tes 5 badges et ton diplôme imprimable.',
         3: 'Suis tes progrès, collectionne les planches naturalistes et prépare ton diplôme A4.',
-        4: 'Synthèse des acquis scientifiques, 6 badges de compétences et diplôme nominatif imprimable.',
+        4: 'Synthèse des acquis scientifiques, 5 badges de compétences et diplôme nominatif imprimable.',
       } satisfies LeveledText,
     },
     {

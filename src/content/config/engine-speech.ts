@@ -53,34 +53,34 @@ export const ENGINE_SPEECH = {
 
 export const CARNET_BADGES = [
   {
-    id: 'badge-oeil-lynx',
-    title: 'Œil de lynx',
-    description: 'Tu repères avec patience les insectes dissimulés dans le feuillage.',
+    id: 'badge-observateur-phyllies',
+    title: 'Observateur de phyllies',
+    description: 'Tu observes avec attention l’anatomie des phasmes feuilles dans le Laboratoire 3D.',
+    criteria: 'Observer 3 repères dans le Laboratoire 3D ou réussir la mission Anatomie.',
   },
   {
-    id: 'badge-champion-camouflage',
-    title: 'Champion du camouflage',
-    description: 'Tu comprends comment forme, couleur et balancement protègent le phasme feuille.',
+    id: 'badge-soigneur-vivarium',
+    title: 'Soigneur du vivarium',
+    description: 'Tu sais prendre soin du terrarium en équilibrant humidité, température et ronces fraîches.',
+    criteria: 'Réussir le défi camouflage et soins dans le Terrarium 3D vivant.',
   },
   {
-    id: 'badge-six-pattes',
-    title: 'Expert des six pattes',
-    description: 'Tu reconnais les vrais insectes à leurs six pattes, deux antennes et trois parties.',
+    id: 'badge-expert-camouflage',
+    title: 'Expert du camouflage',
+    description: 'Tu repères les phasmes feuilles cachés dans le feuillage malgré leur mimétisme.',
+    criteria: 'Terminer une mission sur le camouflage ou un jeu de repérage.',
   },
   {
-    id: 'badge-explorateur-feuilles',
-    title: 'Explorateur des feuilles',
-    description: 'Tu sais identifier les plantes adaptées à ces insectes herbivores.',
+    id: 'badge-maitre-cycle-vie',
+    title: 'Maître du cycle de vie',
+    description: 'Tu connais chaque étape de la vie du phasme, de l’œuf à l’adulte en passant par les mues.',
+    criteria: 'Terminer la mission Cycle de vie, le jeu Cycle de vie ou le Vrai ou Faux.',
   },
   {
-    id: 'badge-protecteur',
-    title: 'Protecteur des insectes',
-    description: 'Tu adoptes les gestes calmes et respectueux envers tous les petits animaux.',
-  },
-  {
-    id: 'badge-entomologiste',
-    title: 'Jeune entomologiste',
-    description: 'Tu observes avec rigueur le cycle de vie, les mues et la diversité des espèces.',
+    id: 'badge-naturaliste-accompli',
+    title: 'Naturaliste accompli',
+    description: 'Tu maîtrises l’ensemble du parcours Mission Phyllium avec curiosité et respect du vivant.',
+    criteria: 'Débloquer les 4 autres badges du carnet de naturaliste.',
   },
 ] as const;
 

@@ -53,12 +53,12 @@ interface CameraPresetDef {
 
 const CAMERA_PRESETS: Record<TerrariumEngineCameraPreset, CameraPresetDef> = {
   overview: { position: [2.28, 1.68, 2.74], target: [0, 0.72, 0] },
-  branch: { position: [-0.28, 1.12, 1.4], target: [-0.14, 0.84, 0.08] },
+  branch: { position: [-0.24, 1.14, 1.46], target: [-0.12, 0.84, 0.14] },
   top: { position: [0.05, 3.08, 0.7], target: [0, 0.65, 0] },
-  femelle: { position: [-0.72, 1.14, 1.04], target: [-0.34, 0.86, 0.14] },
-  male: { position: [0.88, 1.52, 0.94], target: [0.42, 1.24, -0.06] },
-  jeune: { position: [0.46, 0.84, 1.04], target: [0.12, 0.58, 0.22] },
-  oeuf: { position: [-0.1, 0.62, 1.12], target: [-0.32, 0.12, 0.36] },
+  femelle: { position: [-0.88, 1.24, 1.12], target: [-0.46, 0.85, 0.26] },
+  male: { position: [0.96, 1.56, 0.98], target: [0.54, 1.22, 0.08] },
+  jeune: { position: [0.62, 0.92, 1.12], target: [0.28, 0.64, 0.36] },
+  oeuf: { position: [-0.08, 0.56, 1.08], target: [-0.32, 0.11, 0.36] },
 };
 
 /** Dimensions intérieures / cadre du vivarium */
@@ -334,6 +334,129 @@ function createOrganicSubstrateTextures(): {
   const normalMap = createNormalMapFromHeight(heights, size, 2.4);
 
   return { map, normalMap, roughnessMap };
+}
+
+function getGroundHeight(x: number, z: number): number {
+  return (
+    0.048 +
+    Math.sin(x * 2.5 + 0.6) * 0.022 +
+    Math.cos(z * 3.1 - 0.4) * 0.018 +
+    Math.sin((x + z) * 4.5) * 0.008
+  );
+}
+
+/** Texture veloutée organique pour les coussins de mousse forestière. */
+function createMossTextures(): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const cctx = cCanvas.getContext('2d');
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d');
+
+  const heights = new Float32Array(size * size);
+
+  if (cctx && rctx) {
+    cctx.fillStyle = '#3d6329';
+    cctx.fillRect(0, 0, size, size);
+    rctx.fillStyle = '#ececec';
+    rctx.fillRect(0, 0, size, size);
+
+    let seed = 4271;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    const tones = [
+      'rgba(46, 78, 30, 0.72)',
+      'rgba(74, 114, 46, 0.65)',
+      'rgba(98, 140, 56, 0.54)',
+      'rgba(58, 92, 38, 0.68)',
+    ];
+
+    for (let i = 0; i < 3600; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1.1 + rand() * 3.6;
+      cctx.fillStyle = tones[i % tones.length]!;
+      cctx.beginPath();
+      cctx.arc(x, y, r, 0, Math.PI * 2);
+      cctx.fill();
+
+      const rv = Math.round(215 + rand() * 38);
+      rctx.fillStyle = `rgba(${rv},${rv},${rv},0.6)`;
+      rctx.beginPath();
+      rctx.arc(x, y, r, 0, Math.PI * 2);
+      rctx.fill();
+
+      const ix = Math.floor(x) % size;
+      const iy = Math.floor(y) % size;
+      heights[iy * size + ix] = Math.min(1, heights[iy * size + ix]! + 0.4 + rand() * 0.6);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(cCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  const normalMap = createNormalMapFromHeight(heights, size, 3.0);
+
+  return { map, normalMap, roughnessMap };
+}
+
+/** Géométrie de coussin de mousse irrégulier, bosselé et fondu dans le substrat. */
+function createOrganicMossGeometry(
+  radius: number,
+  height: number,
+  seedOffset: number,
+): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(radius, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const angle = Math.atan2(z, x);
+    const radial = Math.hypot(x, z) / Math.max(radius, 1e-4);
+
+    // Contour irrégulier organique (jamais un disque rond)
+    const lobeNoise =
+      1 +
+      0.2 * Math.sin(angle * 3 + seedOffset) +
+      0.13 * Math.cos(angle * 5 - seedOffset * 1.7) +
+      0.08 * Math.sin(angle * 7 + seedOffset * 2.3);
+
+    const nx = x * lobeNoise;
+    const nz = z * lobeNoise;
+
+    // Bosses veloutées sur le dessus + bord qui s'enfonce doucement dans le terreau
+    const topBump =
+      0.008 * Math.sin(nx * 24 + seedOffset) * Math.cos(nz * 22 - seedOffset) +
+      0.005 * Math.sin((nx - nz) * 34);
+    const edgeSink = Math.max(0, radial - 0.72) * 0.045;
+    const ny = (y / Math.max(radius, 1e-4)) * height + topBump - edgeSink;
+
+    pos.setXYZ(i, nx, ny, nz);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /** Terre cuite poreuse procédurale pour le pot d'hydratation. */
@@ -675,9 +798,11 @@ export class TerrariumEngine {
     { mat: THREE.MeshPhysicalMaterial; baseEmissive: THREE.Color; baseIntensity: number }[]
   >();
   private readonly revealRings = new Map<'femelle' | 'male' | 'jeune' | 'oeuf', THREE.Mesh>();
+  private readonly perchMounts = new Map<'femelle' | 'male' | 'jeune', THREE.Group>();
 
   private readonly maleCurve: THREE.CatmullRomCurve3;
   private readonly nymphCurve: THREE.CatmullRomCurve3;
+  private eggMossSurfaceY = 0.088;
   private fallingEggMesh: THREE.Mesh | null = null;
   private extraLaidEggGroup: THREE.Group | null = null;
   private fallingEggProgress = -1;
@@ -1083,12 +1208,7 @@ export class TerrariumEngine {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const mound =
-        0.048 +
-        Math.sin(x * 2.5 + 0.6) * 0.022 +
-        Math.cos(z * 3.1 - 0.4) * 0.018 +
-        Math.sin((x + z) * 4.5) * 0.008;
-      pos.setY(i, mound);
+      pos.setY(i, getGroundHeight(x, z));
     }
     groundGeo.computeVertexNormals();
 
@@ -1112,27 +1232,56 @@ export class TerrariumEngine {
     soilSlab.position.y = 0.032;
     substrateGroup.add(soilSlab);
 
-    // Coussins de mousse forestière veloutés en relief
+    // Coussins de mousse forestière organiques, irréguliers, texturés et fondus dans le terreau
+    const mossTex = createMossTextures();
     const mossMat = new THREE.MeshPhysicalMaterial({
-      color: 0x486e32,
-      roughness: 0.93,
-      sheen: 0.62,
-      sheenColor: new THREE.Color(0x84b357),
-      sheenRoughness: 0.85,
+      map: mossTex.map,
+      normalMap: mossTex.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: mossTex.roughnessMap,
+      roughness: 0.94,
+      sheen: 0.58,
+      sheenColor: new THREE.Color(0x88b85a),
+      sheenRoughness: 0.88,
     });
-    const mossSpecs: [number, number, number, number, number][] = [
-      [-0.64, 0.06, -0.32, 0.27, 0.065],
-      [-0.32, 0.06, 0.36, 0.24, 0.055],
-      [0.54, 0.06, 0.38, 0.25, 0.06],
-      [0.68, 0.06, -0.28, 0.22, 0.055],
-      [0.05, 0.06, -0.44, 0.24, 0.052],
+    const mossSpecs: { x: number; z: number; r: number; h: number; seed: number; isEggBed?: boolean }[] = [
+      { x: -0.64, z: -0.32, r: 0.23, h: 0.056, seed: 1.1 },
+      { x: -0.32, z: 0.36, r: 0.22, h: 0.052, seed: 2.4, isEggBed: true },
+      { x: 0.54, z: 0.38, r: 0.21, h: 0.054, seed: 3.7 },
+      { x: 0.68, z: -0.28, r: 0.19, h: 0.048, seed: 5.2 },
+      { x: 0.05, z: -0.44, r: 0.2, h: 0.046, seed: 6.5 },
     ];
-    for (const [mx, my, mz, r, h] of mossSpecs) {
-      const mMesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), mossMat);
-      mMesh.scale.set(1.15, h / r, 0.92);
-      mMesh.position.set(mx, my, mz);
-      mMesh.receiveShadow = true;
-      substrateGroup.add(mMesh);
+    for (const spec of mossSpecs) {
+      const baseGroundY = getGroundHeight(spec.x, spec.z);
+      const cushionGeo = createOrganicMossGeometry(spec.r, spec.h, spec.seed);
+      const cushionMesh = new THREE.Mesh(cushionGeo, mossMat);
+      cushionMesh.position.set(spec.x, baseGroundY - 0.008, spec.z);
+      cushionMesh.rotation.y = spec.seed * 0.85;
+      cushionMesh.receiveShadow = true;
+      cushionMesh.castShadow = true;
+      substrateGroup.add(cushionMesh);
+
+      if (spec.isEggBed) {
+        this.eggMossSurfaceY = baseGroundY - 0.008 + spec.h * 0.88;
+      }
+
+      // Petits lobes satellites irréguliers pour fondre la bordure dans les écorces
+      for (let lobe = 0; lobe < 3; lobe++) {
+        const ang = spec.seed * 1.4 + lobe * 2.1;
+        const dist = spec.r * (0.68 + lobe * 0.1);
+        const lx = spec.x + Math.cos(ang) * dist;
+        const lz = spec.z + Math.sin(ang) * dist;
+        const lobeGeo = createOrganicMossGeometry(
+          spec.r * (0.42 + (lobe % 2) * 0.12),
+          spec.h * 0.68,
+          spec.seed + lobe * 1.9,
+        );
+        const lobeMesh = new THREE.Mesh(lobeGeo, mossMat);
+        lobeMesh.position.set(lx, getGroundHeight(lx, lz) - 0.01, lz);
+        lobeMesh.rotation.y = ang;
+        lobeMesh.receiveShadow = true;
+        substrateGroup.add(lobeMesh);
+      }
     }
 
     // Éclats d'écorce organiques en InstancedMesh (68 pièces, 1 seul draw call)
@@ -1166,10 +1315,7 @@ export class TerrariumEngine {
       if (Math.hypot(bx - 0.02, bz + 0.05) < 0.24) {
         bx += bx >= 0 ? 0.28 : -0.28;
       }
-      const by =
-        0.062 +
-        Math.sin(bx * 2.5 + 0.6) * 0.018 +
-        Math.cos(bz * 3.1 - 0.4) * 0.014;
+      const by = getGroundHeight(bx, bz) + 0.008;
       dummy.position.set(bx, by, bz);
       dummy.rotation.set(bRand() * 0.5, bRand() * Math.PI * 2, bRand() * 0.5);
       dummy.scale.set(0.8 + bRand() * 1.3, 0.24 + bRand() * 0.22, 0.6 + bRand() * 0.85);
@@ -1235,15 +1381,19 @@ export class TerrariumEngine {
     const thornMat = new THREE.MeshStandardMaterial({ color: 0x6b4b35, roughness: 0.8 });
     const leafGeo = createSerratedLeafGeometry();
 
+    const femelleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.02, 0.18, -0.04),
+      new THREE.Vector3(-0.22, 0.62, 0.08),
+      new THREE.Vector3(-0.46, 0.96, 0.16),
+      new THREE.Vector3(-0.74, 1.24, 0.06),
+    ]);
+
     const curves: THREE.CatmullRomCurve3[] = [
-      // Tige principale gauche (accueille la femelle)
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.02, 0.18, -0.04),
-        new THREE.Vector3(-0.22, 0.62, 0.08),
-        new THREE.Vector3(-0.46, 0.96, 0.16),
-        new THREE.Vector3(-0.74, 1.24, 0.06),
-      ]),
+      // Tige principale gauche
+      femelleCurve,
+      // Tige droite (mâle)
       this.maleCurve,
+      // Tige avant-centre (nymphe)
       this.nymphCurve,
       // Tige arrière équilibrant la profondeur 360°
       new THREE.CatmullRomCurve3([
@@ -1251,6 +1401,18 @@ export class TerrariumEngine {
         new THREE.Vector3(-0.18, 0.58, -0.32),
         new THREE.Vector3(0.08, 1.06, -0.42),
         new THREE.Vector3(0.32, 1.38, -0.34),
+      ]),
+      // Rameau latéral gauche-arrière (buisson plus dense)
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.22, 0.62, 0.08),
+        new THREE.Vector3(-0.48, 0.78, -0.14),
+        new THREE.Vector3(-0.72, 0.96, -0.28),
+      ]),
+      // Rameau latéral droit-avant (buisson plus dense)
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.28, 0.74, -0.14),
+        new THREE.Vector3(0.52, 0.92, 0.1),
+        new THREE.Vector3(0.74, 1.1, 0.24),
       ]),
     ];
 
@@ -1264,14 +1426,16 @@ export class TerrariumEngine {
     const dewGeo = new THREE.SphereGeometry(0.011, 8, 8);
 
     curves.forEach((curve, curveIdx) => {
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, curveIdx === 2 ? 0.014 : 0.019, 8, false);
+      const radius = curveIdx >= 4 ? 0.012 : curveIdx === 2 ? 0.014 : 0.019;
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, radius, 8, false);
       const stemMesh = new THREE.Mesh(tubeGeo, stemMat);
       stemMesh.castShadow = true;
       stemMesh.receiveShadow = true;
       brambleGroup.add(stemMesh);
 
-      for (let k = 1; k <= 5; k++) {
-        const t = k * 0.17;
+      const thornCount = curveIdx >= 4 ? 3 : 5;
+      for (let k = 1; k <= thornCount; k++) {
+        const t = k / (thornCount + 1);
         const p = curve.getPointAt(t);
         const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.021, 5), thornMat);
         thorn.position.copy(p);
@@ -1279,23 +1443,33 @@ export class TerrariumEngine {
         brambleGroup.add(thorn);
       }
 
-      const leafStops = curveIdx === 2 ? [0.34, 0.56, 0.76, 0.94] : [0.28, 0.46, 0.64, 0.8, 0.95];
+      const leafStops =
+        curveIdx >= 4
+          ? [0.28, 0.56, 0.82, 0.98]
+          : curveIdx === 2
+            ? [0.24, 0.42, 0.62, 0.8, 0.96]
+            : [0.22, 0.36, 0.5, 0.66, 0.8, 0.94];
+
       leafStops.forEach((t, idx) => {
         const pt = curve.getPointAt(t);
         const tangent = curve.getTangentAt(t);
         const sideSign = idx % 2 === 0 ? 1 : -1;
 
-        const leafCountAtNode = idx >= 2 ? 2 : 1;
+        const leafCountAtNode = idx >= 1 ? 2 : 1;
         for (let sub = 0; sub < leafCountAtNode; sub++) {
           const leaf = new THREE.Mesh(leafGeo, this.brambleLeafMat);
           const scale =
-            (0.76 + ((idx + curveIdx + sub) % 3) * 0.16) * (curveIdx === 2 ? 0.82 : 1.0);
+            (0.72 + ((idx + curveIdx + sub) % 4) * 0.13) *
+            (curveIdx === 2 || curveIdx >= 4 ? 0.86 : 1.0);
           leaf.scale.setScalar(scale);
-          leaf.position.copy(pt);
+
+          const yaw = Math.atan2(tangent.x, tangent.z) + sideSign * (0.85 + sub * 0.72);
+          const petioleOffset = new THREE.Vector3(Math.sin(yaw) * 0.032, 0.008, Math.cos(yaw) * 0.032);
+          leaf.position.copy(pt).add(petioleOffset);
           leaf.rotation.set(
-            0.78 + (sub * 0.25 - 0.12),
-            Math.atan2(tangent.x, tangent.z) + sideSign * (0.9 + sub * 0.65),
-            sideSign * (0.28 + sub * 0.15),
+            -Math.PI / 2 + 0.32 + (sub * 0.22 - 0.1),
+            yaw,
+            sideSign * (0.24 + sub * 0.14),
           );
           leaf.castShadow = true;
           leaf.receiveShadow = true;
@@ -1306,12 +1480,81 @@ export class TerrariumEngine {
 
           if ((idx + sub) % 2 === 0) {
             const dew = new THREE.Mesh(dewGeo, dewMat);
-            dew.position.copy(pt).add(new THREE.Vector3(sideSign * 0.07, 0.05, 0.03));
+            dew.position.copy(leaf.position).add(new THREE.Vector3(sideSign * 0.05, 0.02, 0.04));
             this.dewdropGroup.add(dew);
           }
         }
       });
     });
+
+    // Perchoirs foliaires dédiés sur pétioles (les phasmes reposent sur le plat de la feuille, loin des tiges)
+    const createSupportPerch = (
+      id: 'femelle' | 'male' | 'jeune',
+      stemPoint: THREE.Vector3,
+      petioleVec: THREE.Vector3,
+      leafScale: number,
+      perchRot: [number, number, number],
+      mountLocalPos: [number, number, number],
+    ) => {
+      const tipPos = stemPoint.clone().add(petioleVec);
+      const petioleLen = petioleVec.length();
+      const petioleMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0055, 0.0075, petioleLen, 7),
+        stemMat,
+      );
+      petioleMesh.position.copy(stemPoint).addScaledVector(petioleVec, 0.5);
+      petioleMesh.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        petioleVec.clone().normalize(),
+      );
+      petioleMesh.castShadow = true;
+      brambleGroup.add(petioleMesh);
+
+      const perchGroup = new THREE.Group();
+      perchGroup.position.copy(tipPos);
+      perchGroup.rotation.set(perchRot[0], perchRot[1], perchRot[2]);
+
+      const supportLeaf = new THREE.Mesh(leafGeo, this.brambleLeafMat);
+      supportLeaf.scale.setScalar(leafScale);
+      supportLeaf.rotation.x = -Math.PI / 2;
+      supportLeaf.castShadow = true;
+      supportLeaf.receiveShadow = true;
+      perchGroup.add(supportLeaf);
+
+      const mount = new THREE.Group();
+      mount.position.set(mountLocalPos[0], mountLocalPos[1], mountLocalPos[2]);
+      perchGroup.add(mount);
+
+      brambleGroup.add(perchGroup);
+      this.perchMounts.set(id, mount);
+    };
+
+    createSupportPerch(
+      'femelle',
+      femelleCurve.getPointAt(0.56),
+      new THREE.Vector3(-0.1, 0.04, 0.12),
+      1.42,
+      [0.24, 0.35, -0.18],
+      [0, -0.022, 0.27],
+    );
+
+    createSupportPerch(
+      'male',
+      this.maleCurve.getPointAt(0.66),
+      new THREE.Vector3(0.12, 0.05, 0.11),
+      1.18,
+      [0.2, -0.42, 0.16],
+      [0, -0.018, 0.22],
+    );
+
+    createSupportPerch(
+      'jeune',
+      this.nymphCurve.getPointAt(0.52),
+      new THREE.Vector3(0.11, 0.02, 0.11),
+      0.98,
+      [0.22, 0.28, 0.12],
+      [0, -0.014, 0.18],
+    );
 
     tagEntitySubtree(brambleGroup, 'ronce');
     this.rootGroup.add(brambleGroup);
@@ -1519,7 +1762,7 @@ export class TerrariumEngine {
     return tracked;
   }
 
-  private normalizeGlbToLength(root: THREE.Object3D, targetLength: number): void {
+  private normalizeGlbToLength(root: THREE.Object3D, targetLength: number, restOnY0 = false): void {
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
     const size = new THREE.Vector3();
@@ -1529,7 +1772,11 @@ export class TerrariumEngine {
     const maxDim = Math.max(size.x, size.y, size.z, 1e-4);
     const s = targetLength / maxDim;
     root.scale.multiplyScalar(s);
-    root.position.set(-center.x * s, -center.y * s, -center.z * s);
+    root.position.set(
+      -center.x * s,
+      restOnY0 ? -box.min.y * s : -center.y * s,
+      -center.z * s,
+    );
   }
 
   public async loadModels(urls: TerrariumModelUrls): Promise<void> {
@@ -1549,82 +1796,85 @@ export class TerrariumEngine {
         return;
       }
 
-      // 1. Femelle adulte HD
+      // 1. Femelle adulte HD posée sur le plat d'une large feuille de ronce
       const femelleGroup = new THREE.Group();
       const femelleRoot = femelleGltf.scene;
-      this.normalizeGlbToLength(femelleRoot, 0.44);
+      this.normalizeGlbToLength(femelleRoot, 0.44, true);
       const femelleMats = this.upgradeGlbMaterials(femelleRoot, true);
       femelleGroup.add(femelleRoot);
-      femelleGroup.position.set(-0.34, 0.86, 0.14);
-      femelleGroup.rotation.set(0.62, 0.55, -0.35);
+      femelleGroup.position.set(0, 0.002, 0);
+      femelleGroup.rotation.set(0, 0.14, 0);
       const femelleRing = this.createRevealRing(0.24);
+      femelleRing.position.y = 0.03;
       femelleGroup.add(femelleRing);
       tagEntitySubtree(femelleGroup, 'femelle');
-      this.rootGroup.add(femelleGroup);
+      (this.perchMounts.get('femelle') ?? this.rootGroup).add(femelleGroup);
       this.clickableRoots.push(femelleGroup);
       this.insectGroups.set('femelle', femelleGroup);
       this.insectMaterials.set('femelle', femelleMats);
       this.revealRings.set('femelle', femelleRing);
       this.entityAnchors.set('femelle', femelleGroup);
 
-      // 2. Mâle adulte ailé HD
+      // 2. Mâle adulte ailé HD posé sur sa feuille latérale
       const maleGroup = new THREE.Group();
       const maleRoot = maleGltf.scene;
-      this.normalizeGlbToLength(maleRoot, 0.36);
+      this.normalizeGlbToLength(maleRoot, 0.36, true);
       const maleMats = this.upgradeGlbMaterials(maleRoot, true);
       maleGroup.add(maleRoot);
-      maleGroup.position.copy(this.maleCurve.getPointAt(0.66));
-      maleGroup.rotation.set(0.48, -0.72, 0.25);
+      maleGroup.position.set(0, 0.002, 0);
+      maleGroup.rotation.set(0, -0.18, 0);
       const maleRing = this.createRevealRing(0.2);
+      maleRing.position.y = 0.025;
       maleGroup.add(maleRing);
       tagEntitySubtree(maleGroup, 'male');
-      this.rootGroup.add(maleGroup);
+      (this.perchMounts.get('male') ?? this.rootGroup).add(maleGroup);
       this.clickableRoots.push(maleGroup);
       this.insectGroups.set('male', maleGroup);
       this.insectMaterials.set('male', maleMats);
       this.revealRings.set('male', maleRing);
       this.entityAnchors.set('male', maleGroup);
 
-      // 3. Jeune nymphe HD
+      // 3. Jeune nymphe HD posée sur une jeune feuille de ronce
       const jeuneGroup = new THREE.Group();
       const jeuneRoot = jeuneGltf.scene;
-      this.normalizeGlbToLength(jeuneRoot, 0.24);
+      this.normalizeGlbToLength(jeuneRoot, 0.24, true);
       const jeuneMats = this.upgradeGlbMaterials(jeuneRoot, true);
       jeuneGroup.add(jeuneRoot);
-      jeuneGroup.position.copy(this.nymphCurve.getPointAt(0.45));
-      jeuneGroup.rotation.set(0.55, 0.28, 0.18);
+      jeuneGroup.position.set(0, 0.002, 0);
+      jeuneGroup.rotation.set(0, 0.12, 0);
       const jeuneRing = this.createRevealRing(0.15);
+      jeuneRing.position.y = 0.02;
       jeuneGroup.add(jeuneRing);
       tagEntitySubtree(jeuneGroup, 'jeune');
-      this.rootGroup.add(jeuneGroup);
+      (this.perchMounts.get('jeune') ?? this.rootGroup).add(jeuneGroup);
       this.clickableRoots.push(jeuneGroup);
       this.insectGroups.set('jeune', jeuneGroup);
       this.insectMaterials.set('jeune', jeuneMats);
       this.revealRings.set('jeune', jeuneRing);
       this.entityAnchors.set('jeune', jeuneGroup);
 
-      // 4. Œufs HD sur le substrat coco/mousse
+      // 4. Œufs HD posés directement sur le coussin de mousse organique du sol
       const oeufGroup = new THREE.Group();
-      oeufGroup.position.set(-0.32, 0.1, 0.36);
+      oeufGroup.position.set(-0.32, this.eggMossSurfaceY, 0.36);
       const oeufRoot = oeufGltf.scene;
-      this.normalizeGlbToLength(oeufRoot, 0.11);
+      this.normalizeGlbToLength(oeufRoot, 0.11, true);
       const oeufMats = this.upgradeGlbMaterials(oeufRoot, false);
 
       const eggOffsets: [number, number, number, number][] = [
-        [0, 0.015, 0, 0.2],
-        [0.11, 0.008, 0.07, 1.4],
-        [-0.09, 0.012, 0.08, -0.9],
+        [0, -0.002, 0, 0.2],
+        [0.09, -0.006, 0.06, 1.4],
+        [-0.08, -0.005, 0.07, -0.9],
       ];
       eggOffsets.forEach(([ex, ey, ez, rotY], i) => {
         const eggInstance = i === 0 ? oeufRoot : oeufRoot.clone(true);
         eggInstance.position.set(ex, ey, ez);
-        eggInstance.rotation.set(0.45 + i * 0.2, rotY, 0.3);
+        eggInstance.rotation.set(0.32 + i * 0.18, rotY, 0.24);
         oeufGroup.add(eggInstance);
       });
 
       const extraEgg = oeufRoot.clone(true);
-      extraEgg.position.set(0.03, 0.015, -0.09);
-      extraEgg.rotation.set(0.35, 0.8, 0.2);
+      extraEgg.position.set(0.03, -0.003, -0.08);
+      extraEgg.rotation.set(0.28, 0.8, 0.18);
       extraEgg.visible = this.lifecyclePhase === 'ponte';
       oeufGroup.add(extraEgg);
       this.extraLaidEggGroup = extraEgg;
@@ -1903,33 +2153,33 @@ export class TerrariumEngine {
         leaf.rotation.z = baseZ + Math.sin(t * 1.15 + phase) * 0.032;
       }
 
-      // 1. Femelle : respiration subtile + balancement mimétique de feuille + grignotage
+      // 1. Femelle : respiration subtile + balancement mimétique de feuille + grignotage sur son support foliaire
       const femelle = this.insectGroups.get('femelle');
       if (femelle) {
-        const sway = Math.sin(t * 1.4 * warmthFactor) * 0.09 + Math.sin(t * 2.8) * 0.022;
-        const nibble = Math.max(0, Math.sin(t * 0.55)) * 0.05;
+        const sway = Math.sin(t * 1.4 * warmthFactor) * 0.065 + Math.sin(t * 2.8) * 0.018;
+        const nibble = Math.max(0, Math.sin(t * 0.55)) * 0.035;
         const breath = 1 + Math.sin(t * 2.1) * 0.014;
-        femelle.rotation.set(0.62 + nibble, 0.55 + sway * 0.5, -0.35 + sway);
+        femelle.rotation.set(nibble, 0.14 + sway * 0.45, sway);
         femelle.scale.set(1, breath, 1);
       }
 
-      // 2. Mâle : déplacement lent sur la tige + respiration/balancement
+      // 2. Mâle : léger pas sur le plat de sa feuille + respiration/balancement
       const male = this.insectGroups.get('male');
       if (male) {
-        const curveT = 0.62 + Math.sin(t * 0.18 * warmthFactor) * 0.14;
-        male.position.copy(this.maleCurve.getPointAt(curveT));
-        const sway = Math.sin(t * 1.65 + 1.2) * 0.082;
+        const leafStep = Math.sin(t * 0.25 * warmthFactor) * 0.024;
+        male.position.set(0, 0.002, leafStep);
+        const sway = Math.sin(t * 1.65 + 1.2) * 0.062;
         const breath = 1 + Math.sin(t * 2.4 + 0.7) * 0.014;
-        male.rotation.set(0.48, -0.72 + sway * 0.4, 0.25 + sway);
+        male.rotation.set(0, -0.18 + sway * 0.4, sway);
         male.scale.set(1, breath, 1);
       }
 
-      // 3. Nymphe : grimpe doucement + respiration/balancement
+      // 3. Nymphe : petit mouvement sur sa feuille + respiration/balancement
       const jeune = this.insectGroups.get('jeune');
       if (jeune) {
-        const curveT = 0.45 + Math.sin(t * 0.24 * warmthFactor + 0.8) * 0.18;
-        jeune.position.copy(this.nymphCurve.getPointAt(curveT));
-        const sway = Math.sin(t * 1.9 + 2.1) * 0.072;
+        const leafStep = Math.sin(t * 0.3 * warmthFactor + 0.8) * 0.018;
+        jeune.position.set(0, 0.002, leafStep);
+        const sway = Math.sin(t * 1.9 + 2.1) * 0.055;
         const baseScale =
           this.lifecyclePhase === 'eclosion'
             ? 0.84
@@ -1937,7 +2187,7 @@ export class TerrariumEngine {
               ? 1.08
               : 1.0;
         const breath = baseScale * (1 + Math.sin(t * 2.7 + 1.5) * 0.015);
-        jeune.rotation.set(0.55, 0.28 + sway * 0.5, 0.18 + sway);
+        jeune.rotation.set(0, 0.12 + sway * 0.45, sway);
         jeune.scale.set(baseScale, breath, baseScale);
       }
 
@@ -1948,9 +2198,9 @@ export class TerrariumEngine {
           this.fallingEggMesh.visible = true;
           const p = this.fallingEggProgress;
           this.fallingEggMesh.position.set(
-            THREE.MathUtils.lerp(-0.34, -0.29, p),
-            THREE.MathUtils.lerp(0.82, 0.12, p * p),
-            THREE.MathUtils.lerp(0.14, 0.27, p),
+            THREE.MathUtils.lerp(-0.42, -0.29, p),
+            THREE.MathUtils.lerp(0.82, this.eggMossSurfaceY + 0.01, p * p),
+            THREE.MathUtils.lerp(0.22, 0.28, p),
           );
           this.fallingEggMesh.rotation.x += deltaSec * 4;
         } else if (this.fallingEggProgress > 2.6) {

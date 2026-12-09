@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { isLevel } from '../content/level';
 import type { Level } from '../content/types';
+import { evaluateUnlockedBadges } from '../progress/badges';
 import {
   clearPersistedState,
   createVersionedPersistStorage,
@@ -32,6 +33,7 @@ export interface AppSettings {
 export interface AppProgress {
   completedMissions: string[];
   discoveries: string[];
+  labObservations: string[];
   badges: string[];
   gamesPlayed: Record<string, number>;
   /** Prénom saisi localement pour le diplôme (jamais envoyé sur un serveur). */
@@ -52,6 +54,7 @@ export interface AppStoreState extends AppPersistedState {
   setChildFirstName: (name: string) => void;
   completeMission: (missionId: string, discoveries: readonly string[]) => void;
   recordGamePlayed: (gameId: string) => void;
+  recordLabObservation: (observationKey: string) => void;
   resetAllData: () => void;
 }
 
@@ -75,6 +78,7 @@ export function createDefaultPersistedState(): AppPersistedState {
     progress: {
       completedMissions: [],
       discoveries: [],
+      labObservations: [],
       badges: [],
       gamesPlayed: {},
       childFirstName: '',
@@ -93,6 +97,29 @@ function sanitizePersistedState(raw: unknown): AppPersistedState {
   const rawProgress: Partial<AppProgress> =
     typeof candidate.progress === 'object' && candidate.progress !== null ? candidate.progress : {};
 
+  const progress: AppProgress = {
+    completedMissions: Array.isArray(rawProgress.completedMissions)
+      ? rawProgress.completedMissions.filter((x): x is string => typeof x === 'string')
+      : [],
+    discoveries: Array.isArray(rawProgress.discoveries)
+      ? rawProgress.discoveries.filter((x): x is string => typeof x === 'string')
+      : [],
+    labObservations: Array.isArray(rawProgress.labObservations)
+      ? rawProgress.labObservations.filter((x): x is string => typeof x === 'string')
+      : [],
+    badges: Array.isArray(rawProgress.badges)
+      ? rawProgress.badges.filter((x): x is string => typeof x === 'string')
+      : [],
+    gamesPlayed:
+      typeof rawProgress.gamesPlayed === 'object' && rawProgress.gamesPlayed !== null
+        ? Object.fromEntries(
+            Object.entries(rawProgress.gamesPlayed).filter(([, v]) => typeof v === 'number'),
+          )
+        : {},
+    childFirstName: typeof rawProgress.childFirstName === 'string' ? rawProgress.childFirstName : '',
+  };
+  progress.badges = evaluateUnlockedBadges(progress);
+
   return {
     level,
     settings: {
@@ -109,24 +136,7 @@ function sanitizePersistedState(raw: unknown): AppPersistedState {
       classMode: typeof rawSettings.classMode === 'boolean' ? rawSettings.classMode : defaults.settings.classMode,
       voiceUri: typeof rawSettings.voiceUri === 'string' ? rawSettings.voiceUri : null,
     },
-    progress: {
-      completedMissions: Array.isArray(rawProgress.completedMissions)
-        ? rawProgress.completedMissions.filter((x): x is string => typeof x === 'string')
-        : [],
-      discoveries: Array.isArray(rawProgress.discoveries)
-        ? rawProgress.discoveries.filter((x): x is string => typeof x === 'string')
-        : [],
-      badges: Array.isArray(rawProgress.badges)
-        ? rawProgress.badges.filter((x): x is string => typeof x === 'string')
-        : [],
-      gamesPlayed:
-        typeof rawProgress.gamesPlayed === 'object' && rawProgress.gamesPlayed !== null
-          ? Object.fromEntries(
-              Object.entries(rawProgress.gamesPlayed).filter(([, v]) => typeof v === 'number'),
-            )
-          : {},
-      childFirstName: typeof rawProgress.childFirstName === 'string' ? rawProgress.childFirstName : '',
-    },
+    progress,
   };
 }
 
@@ -193,25 +203,40 @@ export const useAppStore = create<AppStoreState>()(
               nextDiscoveries.push(d);
             }
           }
-          return {
-            progress: {
-              ...state.progress,
-              completedMissions,
-              discoveries: nextDiscoveries,
-            },
+          const nextProgress: AppProgress = {
+            ...state.progress,
+            completedMissions,
+            discoveries: nextDiscoveries,
           };
+          nextProgress.badges = evaluateUnlockedBadges(nextProgress);
+          return { progress: nextProgress };
         }),
 
       recordGamePlayed: (gameId) =>
-        set((state) => ({
-          progress: {
+        set((state) => {
+          const nextProgress: AppProgress = {
             ...state.progress,
             gamesPlayed: {
               ...state.progress.gamesPlayed,
               [gameId]: (state.progress.gamesPlayed[gameId] ?? 0) + 1,
             },
-          },
-        })),
+          };
+          nextProgress.badges = evaluateUnlockedBadges(nextProgress);
+          return { progress: nextProgress };
+        }),
+
+      recordLabObservation: (observationKey) =>
+        set((state) => {
+          if (state.progress.labObservations.includes(observationKey)) {
+            return state;
+          }
+          const nextProgress: AppProgress = {
+            ...state.progress,
+            labObservations: [...state.progress.labObservations, observationKey],
+          };
+          nextProgress.badges = evaluateUnlockedBadges(nextProgress);
+          return { progress: nextProgress };
+        }),
 
       resetAllData: () => {
         set(createDefaultPersistedState());
